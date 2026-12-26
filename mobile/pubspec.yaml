@@ -67,7 +67,7 @@ flutter:
   uses-material-design: true
 
   fonts:
-    # Le texte courant : IBM Plex Sans, la même que l'espace web.
+    # IBM Plex Sans, la même famille que l'espace web.
     - family: IBM Plex Sans
       fonts:
         - asset: fonts/IBMPlexSans-400.ttf
@@ -76,17 +76,6 @@ flutter:
           weight: 500
         - asset: fonts/IBMPlexSans-600.ttf
           weight: 600
-        - asset: fonts/IBMPlexSans-700.ttf
-          weight: 700
-    # La voix de la marque : Fraunces, réservée au logotype, aux titres
-    # d'écran et aux grands chiffres. Fraunces n'a pas la flèche « → » :
-    # tout glyphe hors de son jeu doit rester en Plex.
-    - family: Fraunces
-      fonts:
-        - asset: fonts/Fraunces-600.ttf
-          weight: 600
-        - asset: fonts/Fraunces-700.ttf
-          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

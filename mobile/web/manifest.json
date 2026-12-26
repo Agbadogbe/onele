@@ -1,11 +1,11 @@
 {
-    "name": "onele",
-    "short_name": "onele",
+    "name": "Onélé",
+    "short_name": "Onélé",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F6F6F5",
+    "theme_color": "#F6F6F5",
+    "description": "Demandes de congé, de permission et de matériel, et suivi de leur réponse.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

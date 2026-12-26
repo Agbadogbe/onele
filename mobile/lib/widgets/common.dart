@@ -1,22 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import '../utils/dates.dart';
 
-/// Icônes de la barre d'état en clair — à appliquer sous tout bandeau sombre.
-const barreEtatClaire = SystemUiOverlayStyle(
-  statusBarBrightness: Brightness.dark,
-  statusBarIconBrightness: Brightness.light,
-  statusBarColor: Colors.transparent,
-);
-
-/// Largeur de lecture confortable. Au-delà — tablette, téléphone en paysage —
+/// Largeur de lecture confortable. Au-delà (tablette, téléphone en paysage),
 /// le contenu est centré plutôt qu'étiré : une ligne de 900 px ne se lit pas.
 const double largeurLecture = 560;
 
 /// Marge latérale qui recentre le contenu dès que l'écran dépasse cette
 /// largeur. Elle se pose sur le `padding` d'une liste : la zone de défilement
-/// garde toute la largeur — donc le geste aussi — et seul le contenu est centré.
+/// garde toute la largeur, donc le geste aussi, et seul le contenu est centré.
 double margeLaterale(BuildContext context, {double minimum = 16}) {
   final reste = (MediaQuery.sizeOf(context).width - largeurLecture) / 2;
   return reste > minimum ? reste : minimum;
@@ -29,7 +22,7 @@ bool ecranBas(BuildContext context) => MediaQuery.sizeOf(context).height < 520;
 /// Centre un contenu non défilant dans la largeur de lecture.
 ///
 /// `heightFactor: 1` est indispensable : sans lui le widget s'étirerait aussi
-/// en hauteur, et une barre de navigation — qui se dimensionne sur son enfant —
+/// en hauteur, et une barre de navigation, qui se dimensionne sur son enfant,
 /// occuperait tout l'écran.
 class ZoneLecture extends StatelessWidget {
   final Widget child;
@@ -48,29 +41,18 @@ class ZoneLecture extends StatelessWidget {
   }
 }
 
-/// Pastille d'initiales — la teinte est dérivée du nom, comme sur le web.
+/// Initiales sur fond neutre. La couleur est réservée à ce qui a un sens.
 class Avatar extends StatelessWidget {
   final String prenom;
   final String nom;
   final double taille;
-  final bool surFondSombre;
 
   const Avatar({
     super.key,
     required this.prenom,
     required this.nom,
     this.taille = 40,
-    this.surFondSombre = false,
   });
-
-  static const _teintes = [
-    [Color(0xFFDCE9EF), Color(0xFF1B566F)],
-    [Color(0xFFE4E5F3), Color(0xFF4A4A87)],
-    [Color(0xFFE0EEE5), Color(0xFF2A6B48)],
-    [Color(0xFFF2E7DA), Color(0xFF8A5B24)],
-    [Color(0xFFEFE0E5), Color(0xFF87405A)],
-    [Color(0xFFDEEBEB), Color(0xFF26666A)],
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -78,63 +60,123 @@ class Avatar extends StatelessWidget {
         '${prenom.isNotEmpty ? prenom[0] : ''}'
                 '${nom.isNotEmpty ? nom[0] : ''}'
             .toUpperCase();
-    final graine = '$prenom$nom'.codeUnits.fold<int>(0, (a, b) => a + b);
-    final teinte = _teintes[graine % _teintes.length];
 
     return Container(
       width: taille,
       height: taille,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: surFondSombre ? AppColors.rail3 : teinte[0],
+      decoration: const BoxDecoration(
+        color: Color(0xFFE6E6E4),
         shape: BoxShape.circle,
       ),
       child: Text(
         initiales.isEmpty ? '?' : initiales,
+        textScaler: TextScaler.noScaling,
         style: TextStyle(
-          color: surFondSombre ? AppColors.railAccent : teinte[1],
+          color: AppColors.texte2,
           fontSize: taille * 0.36,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
   }
 }
 
-/// Tuile portant l'icône du type de demande. La teinte du type y est pleine
-/// et non lavée : c'est elle qui donne son rythme coloré à la liste.
-class TypeTile extends StatelessWidget {
-  final String type;
-  final double taille;
+/// Feuillet d'éphéméride : le jour en grand, le mois dessous. Le même objet
+/// ouvre chaque demande sur l'espace web.
+class Jour extends StatelessWidget {
+  final DateTime date;
 
-  const TypeTile({super.key, required this.type, this.taille = 44});
+  const Jour({super.key, required this.date});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: taille,
-      height: taille,
-      alignment: Alignment.center,
+      width: 48,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        gradient: typeGradient(type),
-        borderRadius: BorderRadius.circular(taille * 0.30),
-        boxShadow: AppShadows.teinte(typeColor(type)),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(6),
       ),
-      child: Icon(typeIcon(type), size: taille * 0.46, color: Colors.white),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: AppColors.traitFort),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Text(
+              '${date.day}',
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(
+                fontSize: 19,
+                height: 1.2,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            color: AppColors.relief,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(vertical: 1),
+            child: Text(
+              moisCourt(date),
+              textScaler: TextScaler.noScaling,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.texte2),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-/// Écran vide : icône, titre, explication et action facultative.
+/// Un point et un mot : le mot porte l'information, la couleur la double.
+/// Un cercle évidé signale ce qui attend encore.
+class Statut extends StatelessWidget {
+  final String libelle;
+  final Color couleur;
+  final bool ouvert;
+
+  const Statut({
+    super.key,
+    required this.libelle,
+    required this.couleur,
+    this.ouvert = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: ouvert ? null : couleur,
+            border: ouvert ? Border.all(color: couleur, width: 2) : null,
+          ),
+        ),
+        const SizedBox(width: 7),
+        Text(libelle, style: AppText.petit),
+      ],
+    );
+  }
+}
+
+/// Écran vide : un titre, une explication et une action facultative.
 class EmptyState extends StatelessWidget {
-  final IconData icone;
   final String titre;
   final String texte;
   final Widget? action;
 
   const EmptyState({
     super.key,
-    required this.icone,
     required this.titre,
     required this.texte,
     this.action,
@@ -142,41 +184,58 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: margeLaterale(context, minimum: 20),
+        vertical: 32,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(titre, style: AppText.section),
+          const SizedBox(height: 4),
+          Text(texte, style: AppText.corps.copyWith(color: AppColors.texte2)),
+          if (action != null) ...[const SizedBox(height: 20), action!],
+        ],
+      ),
+    );
+  }
+}
+
+/// Message d'erreur, avec un nouvel essai quand il a un sens.
+class ErrorBanner extends StatelessWidget {
+  final String message;
+  final VoidCallback? onReessayer;
+
+  const ErrorBanner({super.key, required this.message, this.onReessayer});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(AppRadius.controle),
+          border: Border.all(color: AppColors.non),
+        ),
+        child: Row(
           children: [
-            Container(
-              width: 62,
-              height: 62,
-              decoration: const BoxDecoration(
-                color: AppColors.surfaceSunk,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icone, size: 27, color: AppColors.faint),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              titre,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w600,
+            const Icon(Icons.error_outline, size: 20, color: AppColors.non),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: AppText.petit.copyWith(color: AppColors.non),
               ),
             ),
-            const SizedBox(height: 6),
-            Text(
-              texte,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AppColors.inkMuted,
-                fontSize: 14,
-                height: 1.45,
+            if (onReessayer != null)
+              TextButton(
+                onPressed: onReessayer,
+                child: const Text('Réessayer'),
               ),
-            ),
-            if (action != null) ...[const SizedBox(height: 20), action!],
           ],
         ),
       ),
@@ -184,377 +243,223 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Bandeau d'erreur de formulaire.
-class ErrorBanner extends StatelessWidget {
-  final String message;
+/// Logotype : un anneau surmonté d'un accent aigu, le « Ó » d'Onélé réduit à
+/// deux formes. Même tracé que sur le web et que dans l'icône de l'application.
+class Marque extends StatelessWidget {
+  final double hauteur;
 
-  const ErrorBanner({super.key, required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.dangerSoft,
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-        border: Border.all(color: AppColors.dangerLine),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.error_outline, size: 18, color: AppColors.danger),
-          const SizedBox(width: 9),
-          Expanded(
-            child: Text(
-              message,
-              style: const TextStyle(
-                color: AppColors.danger,
-                fontSize: 13.5,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Logotype : un anneau surmonté de son accent — le « Ó » d'Onélé, réduit à
-/// deux formes. Dessiné plutôt qu'écrit, il reste net à toutes les tailles et
-/// ne dépend d'aucune fonte.
-class BrandStamp extends StatelessWidget {
-  final double taille;
-  final bool surFondSombre;
-
-  const BrandStamp({super.key, this.taille = 40, this.surFondSombre = false});
+  const Marque({super.key, this.hauteur = 26});
 
   @override
-  Widget build(BuildContext context) {
-    final encre = surFondSombre ? AppColors.rail : Colors.white;
-    final anneau = taille * 0.42;
-    final trait = taille * 0.095;
-
-    return Container(
-      width: taille,
-      height: taille,
-      decoration: BoxDecoration(
-        gradient: surFondSombre ? null : AppColors.gradBrand,
-        color: surFondSombre ? AppColors.railAccent : null,
-        borderRadius: BorderRadius.circular(taille * 0.30),
-        boxShadow: surFondSombre ? null : AppShadows.teinte(AppColors.brand),
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // L'anneau, légèrement décentré vers le bas : l'accent occupe le
-          // reste de la hauteur sans que la marque paraisse tomber.
-          Padding(
-            padding: EdgeInsets.only(top: taille * 0.10),
-            child: Container(
-              width: anneau,
-              height: anneau,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: encre, width: trait),
-              ),
-            ),
-          ),
-          Positioned(
-            top: taille * 0.10,
-            left: taille * 0.52,
-            child: Transform.rotate(
-              angle: 0.62,
-              child: Container(
-                width: taille * 0.22,
-                height: trait,
-                decoration: BoxDecoration(
-                  color: encre,
-                  borderRadius: BorderRadius.circular(trait),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(hauteur * 56 / 74, hauteur),
+    painter: const _TraceMarque(),
+  );
 }
 
-/// Le nom, dans la fonte de la marque.
+class _TraceMarque extends CustomPainter {
+  const _TraceMarque();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.height / 74);
+    canvas.translate(-22, -10);
+    final trait = Paint()
+      ..color = AppColors.encre
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 9.5
+      ..strokeCap = StrokeCap.round;
+    canvas.drawCircle(const Offset(50, 59), 20, trait);
+    canvas.drawLine(const Offset(48.5, 29), const Offset(61, 17.5), trait);
+  }
+
+  @override
+  bool shouldRepaint(_TraceMarque ancien) => false;
+}
+
+/// La marque et le nom, côte à côte.
 class Wordmark extends StatelessWidget {
-  final double taille;
-  final Color couleur;
-
-  const Wordmark({super.key, this.taille = 18, this.couleur = AppColors.ink});
+  const Wordmark({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      'Onélé',
-      style: titreDisplay(
-        taille: taille,
-        couleur: couleur,
-        graisse: FontWeight.w700,
-        espacement: -0.2,
-      ),
+    return const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Marque(),
+        SizedBox(width: 9),
+        Text(
+          'Onélé',
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 }
 
-/// En-tête sombre reprenant le rail de l'espace web.
-class DarkHeader extends StatelessWidget {
+/// En-tête d'un onglet : le nom de l'écran, sur le fond de l'application.
+class EnTete extends StatelessWidget {
   final String titre;
-  final String? sousTitre;
   final Widget? action;
   final Widget? bas;
 
-  const DarkHeader({
-    super.key,
-    required this.titre,
-    this.sousTitre,
-    this.action,
-    this.bas,
-  });
+  const EnTete({super.key, required this.titre, this.action, this.bas});
 
   @override
   Widget build(BuildContext context) {
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: barreEtatClaire,
-      child: ClipRRect(
-        // Le bandeau se referme en arrondi : il se lit comme un objet posé sur
-        // le papier, pas comme une bande qui court d'un bord à l'autre.
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(AppRadius.xl),
+    final marge = margeLaterale(context);
+    final bref = ecranBas(context);
+
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          marge,
+          bref ? 6 : 14,
+          marge,
+          bref ? 6 : 12,
         ),
-        child: AuroraPanel(
-          child: SizedBox(
-          width: double.infinity,
-          child: SafeArea(
-            bottom: false,
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                margeLaterale(context, minimum: 20),
-                ecranBas(context) ? 8 : 14,
-                margeLaterale(context, minimum: 20),
-                ecranBas(context) ? 12 : 18,
-              ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (sousTitre != null) ...[
-                                Text(
-                                  sousTitre!,
-                                  style: eyebrowStyle.copyWith(
-                                    color: AppColors.railMuted,
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                              ],
-                              Text(
-                                titre,
-                                style: titreDisplay(
-                                  taille: 27,
-                                  couleur: AppColors.railInk,
-                                  graisse: FontWeight.w700,
-                                  hauteur: 1.1,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        ?action,
-                      ],
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(titre, style: AppText.titre),
                     ),
-                    if (bas != null) ...[const SizedBox(height: 20), bas!],
-                  ],
-                ),
+                  ),
+                  ?action,
+                ],
               ),
             ),
-          ),
+            if (bas != null) ...[const SizedBox(height: 10), bas!],
+          ],
         ),
       ),
     );
   }
 }
 
-/// Bouton principal en dégradé — le pendant mobile du `.btn` du web.
-/// `ElevatedButton` ne prend pas de dégradé : on peint l'`Ink` nous-mêmes.
+/// Bouton de l'action principale : un par écran.
 class PrimaryButton extends StatelessWidget {
   final String libelle;
   final VoidCallback? onPressed;
   final bool chargement;
-  final IconData? icone;
 
   const PrimaryButton({
     super.key,
     required this.libelle,
     required this.onPressed,
     this.chargement = false,
-    this.icone,
   });
 
   @override
   Widget build(BuildContext context) {
-    final actif = onPressed != null && !chargement;
-
-    return Opacity(
-      opacity: actif ? 1 : 0.55,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          boxShadow: actif
-              ? [
-                  const BoxShadow(
-                    color: Color(0x3D17506E),
-                    blurRadius: 20,
-                    offset: Offset(0, 8),
-                  ),
-                ]
-              : null,
+    return FilledButton(
+      onPressed: chargement ? null : onPressed,
+      style: FilledButton.styleFrom(
+        backgroundColor: AppColors.encre,
+        foregroundColor: Colors.white,
+        disabledBackgroundColor: AppColors.encre.withValues(alpha: 0.5),
+        disabledForegroundColor: Colors.white,
+        minimumSize: const Size.fromHeight(50),
+        textStyle: const TextStyle(
+          fontFamily: familleTexte,
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
         ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-          clipBehavior: Clip.antiAlias,
-          child: Ink(
-            decoration: BoxDecoration(
-              gradient: AppColors.gradBrand,
-              borderRadius: BorderRadius.circular(AppRadius.sm),
-            ),
-            child: InkWell(
-              onTap: actif ? onPressed : null,
-              child: Container(
-                height: 52,
-                alignment: Alignment.center,
-                child: chargement
-                    ? const SizedBox(
-                        height: 19,
-                        width: 19,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (icone != null) ...[
-                            Icon(icone, size: 19, color: Colors.white),
-                            const SizedBox(width: 9),
-                          ],
-                          Text(
-                            libelle,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-          ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.controle),
         ),
       ),
+      child: chargement
+          ? const SizedBox(
+              height: 20,
+              width: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Text(libelle),
     );
   }
 }
 
-/// Fond « aurore » : nappe sombre + halo cyan peint *à l'intérieur* du cadre.
-/// (Une `boxShadow` se dessinerait hors du cadre et resterait invisible.)
-class AuroraPanel extends StatelessWidget {
-  final Widget child;
-
-  const AuroraPanel({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: const BoxDecoration(gradient: AppColors.gradRail),
-          ),
-        ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(0.85, -1.1),
-                radius: 1.15,
-                colors: [Color(0x662AA8C4), Color(0x00000000)],
-                stops: [0.0, 1.0],
-              ),
-            ),
-          ),
-        ),
-        Positioned.fill(
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                center: Alignment(-0.9, 0.9),
-                radius: 1.0,
-                colors: [Color(0x3317506E), Color(0x00000000)],
-                stops: [0.0, 1.0],
-              ),
-            ),
-          ),
-        ),
-        child,
-      ],
-    );
-  }
-}
-
-/// Surface de contenu : ombre douce plutôt que filet. Le filet reste pour les
-/// surfaces secondaires, qui ne doivent pas sembler flotter.
-class CarteBlanche extends StatelessWidget {
+/// Surface blanche cernée d'un filet. Les lignes d'une liste y sont posées les
+/// unes sous les autres plutôt que détachées en autant de cartes.
+class Bloc extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
-  final Color couleur;
-  final VoidCallback? onTap;
-  final BorderRadius? rayon;
-  final Border? bordure;
-  final List<BoxShadow>? ombre;
 
-  const CarteBlanche({
+  const Bloc({super.key, required this.child, this.padding = EdgeInsets.zero});
+
+  @override
+  Widget build(BuildContext context) {
+    final rayon = BorderRadius.circular(AppRadius.bloc);
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: rayon,
+        border: Border.all(color: AppColors.trait),
+      ),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: rayon,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
+      ),
+    );
+  }
+}
+
+/// Une ligne d'un long bloc défilant : seules la première et la dernière
+/// portent les arrondis, ce qui permet de construire la liste à la demande.
+class LigneDeBloc extends StatelessWidget {
+  final int rang;
+  final int total;
+  final bool surbrillance;
+  final VoidCallback? onTap;
+  final EdgeInsetsGeometry padding;
+  final Widget child;
+
+  const LigneDeBloc({
     super.key,
+    required this.rang,
+    required this.total,
     required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.couleur = AppColors.surface,
+    this.surbrillance = false,
     this.onTap,
-    this.rayon,
-    this.bordure,
-    this.ombre,
+    this.padding = const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
   });
 
   @override
   Widget build(BuildContext context) {
-    final r = rayon ?? BorderRadius.circular(AppRadius.md);
+    final rayon = BorderRadius.vertical(
+      top: Radius.circular(rang == 0 ? AppRadius.bloc : 0),
+      bottom: Radius.circular(rang == total - 1 ? AppRadius.bloc : 0),
+    );
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: r,
-        boxShadow: ombre ?? AppShadows.carte,
-      ),
-      child: Material(
-        color: couleur,
-        borderRadius: r,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Container(
-            padding: padding,
-            decoration: BoxDecoration(borderRadius: r, border: bordure),
-            child: child,
+    return ClipRRect(
+      borderRadius: rayon,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        color: surbrillance ? AppColors.encreVoile : AppColors.surface,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (rang > 0) const Divider(),
+                Padding(padding: padding, child: child),
+              ],
+            ),
           ),
         ),
       ),
@@ -562,22 +467,131 @@ class CarteBlanche extends StatelessWidget {
   }
 }
 
-/// Intertitre de section : l'étiquette majuscule, prolongée d'un filet qui
-/// occupe la largeur restante. Le filet dit « ce qui suit forme un groupe ».
-class TitreSection extends StatelessWidget {
-  final String libelle;
-  final Widget? action;
+/// Filtres en ligne : le choix courant est souligné, comme sur le web.
+class Filtres extends StatelessWidget {
+  final List<(String, String, int?)> choix;
+  final String actif;
+  final ValueChanged<String> onChange;
+  final double marge;
 
-  const TitreSection({super.key, required this.libelle, this.action});
+  const Filtres({
+    super.key,
+    required this.choix,
+    required this.actif,
+    required this.onChange,
+    required this.marge,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(horizontal: marge - 10),
+      child: Row(
+        children: [
+          for (final (cle, libelle, nombre) in choix)
+            Semantics(
+              button: true,
+              selected: cle == actif,
+              child: InkWell(
+                onTap: () => onChange(cle),
+                borderRadius: BorderRadius.circular(AppRadius.controle),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          width: 2,
+                          color: cle == actif
+                              ? AppColors.encre
+                              : Colors.transparent,
+                        ),
+                      ),
+                    ),
+                    child: Text.rich(
+                      TextSpan(
+                        text: libelle,
+                        children: [
+                          if (nombre != null)
+                            TextSpan(
+                              text: ' $nombre',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w400,
+                                color: AppColors.texte3,
+                              ),
+                            ),
+                        ],
+                      ),
+                      style: cle == actif
+                          ? AppText.fort
+                          : AppText.corps.copyWith(color: AppColors.texte2),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Titre d'un groupe.
+class TitreSection extends StatelessWidget {
+  final String libelle;
+
+  const TitreSection(this.libelle, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(2, 28, 2, 10),
+    child: Semantics(
+      header: true,
+      child: Text(libelle, style: AppText.section),
+    ),
+  );
+}
+
+/// Un libellé à gauche, sa valeur à droite.
+class LigneValeur extends StatelessWidget {
+  final String libelle;
+  final String valeur;
+  final bool premiere;
+
+  const LigneValeur({
+    super.key,
+    required this.libelle,
+    required this.valeur,
+    this.premiere = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
       children: [
-        Text(libelle, style: eyebrowStyle),
-        const SizedBox(width: 12),
-        const Expanded(child: Divider(height: 1, color: AppColors.line)),
-        if (action != null) ...[const SizedBox(width: 12), action!],
+        if (!premiere) const Divider(indent: 14, endIndent: 14),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              Text(
+                libelle,
+                style: AppText.corps.copyWith(color: AppColors.texte2),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Text(
+                  valeur,
+                  textAlign: TextAlign.end,
+                  style: AppText.fort,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -590,7 +604,6 @@ class LigneReglage extends StatelessWidget {
   final String? valeur;
   final Widget? fin;
   final VoidCallback? onTap;
-  final Color? teinte;
   final bool premiere;
 
   const LigneReglage({
@@ -600,77 +613,51 @@ class LigneReglage extends StatelessWidget {
     this.valeur,
     this.fin,
     this.onTap,
-    this.teinte,
     this.premiere = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final couleur = teinte ?? AppColors.brand;
-
     return Column(
       children: [
-        // Le filet sépare les rangées entre elles sans encadrer le groupe,
-        // et s'arrête à la hauteur du texte plutôt qu'à celle de l'icône.
-        if (!premiere)
-          const Padding(
-            padding: EdgeInsets.only(left: 56),
-            child: Divider(height: 1, color: AppColors.line),
-          ),
+        if (!premiere) const Divider(indent: 48),
         InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-            child: Row(
-              children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: couleur.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Icon(icone, size: 17, color: couleur),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        libelle,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.ink,
-                        ),
-                      ),
-                      if (valeur != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          valeur!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: AppColors.inkMuted,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 52),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
+                children: [
+                  Icon(icone, size: 20, color: AppColors.texte2),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(libelle, style: AppText.corps),
+                        if (valeur != null)
+                          Text(
+                            valeur!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppText.discret,
                           ),
-                        ),
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                fin ??
-                    (onTap == null
-                        ? const SizedBox.shrink()
-                        : const Icon(
-                            Icons.chevron_right,
-                            size: 20,
-                            color: AppColors.faint,
-                          )),
-              ],
+                  const SizedBox(width: 8),
+                  fin ??
+                      (onTap == null
+                          ? const SizedBox.shrink()
+                          : const Icon(
+                              Icons.chevron_right,
+                              size: 20,
+                              color: AppColors.texte3,
+                            )),
+                ],
+              ),
             ),
           ),
         ),
@@ -679,110 +666,62 @@ class LigneReglage extends StatelessWidget {
   }
 }
 
-/// Entrée en fondu-montée, décalée selon le rang : la liste se pose au lieu
-/// d'apparaître d'un bloc. Au-delà du douzième élément le décalage est plafonné
-/// — personne n'attend une seconde et demie pour voir le bas d'une liste.
-class EntreeAnimee extends StatelessWidget {
-  final int rang;
-  final Widget child;
+/// Lignes d'attente : la page garde sa structure au lieu de sauter quand les
+/// données arrivent.
+class Squelette extends StatelessWidget {
+  final int lignes;
 
-  const EntreeAnimee({super.key, required this.rang, required this.child});
+  const Squelette({super.key, this.lignes = 5});
 
-  @override
-  Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-
-    return TweenAnimationBuilder<double>(
-      key: ValueKey(rang),
-      tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 340 + (rang.clamp(0, 12)) * 45),
-      curve: Curves.easeOutCubic,
-      builder: (_, v, enfant) => Opacity(
-        opacity: v,
-        child: Transform.translate(offset: Offset(0, 14 * (1 - v)), child: enfant),
+  static Widget _trait(double largeur) => FractionallySizedBox(
+    widthFactor: largeur,
+    child: Container(
+      height: 12,
+      decoration: BoxDecoration(
+        color: AppColors.relief,
+        borderRadius: BorderRadius.circular(4),
       ),
-      child: child,
-    );
-  }
-}
-
-/// Ossature de chargement : un bloc gris qui respire. Elle occupe la place
-/// exacte du contenu attendu, ce qu'un tourniquet centré ne fait pas.
-class Squelette extends StatefulWidget {
-  final double hauteur;
-  final double? largeur;
-  final double rayon;
-
-  const Squelette({
-    super.key,
-    this.hauteur = 14,
-    this.largeur,
-    this.rayon = 7,
-  });
-
-  @override
-  State<Squelette> createState() => _SqueletteState();
-}
-
-class _SqueletteState extends State<Squelette>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) => Container(
-        height: widget.hauteur,
-        width: widget.largeur,
-        decoration: BoxDecoration(
-          color: Color.lerp(
-            AppColors.surfaceSunk,
-            AppColors.line2,
-            _c.value * 0.7,
-          ),
-          borderRadius: BorderRadius.circular(widget.rayon),
+    return Semantics(
+      label: 'Chargement',
+      child: Bloc(
+        child: Column(
+          children: [
+            for (var i = 0; i < lignes; i++) ...[
+              if (i > 0) const Divider(),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: AppColors.relief,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _trait(0.4),
+                          const SizedBox(height: 9),
+                          _trait(0.75),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
         ),
-      ),
-    );
-  }
-}
-
-/// Ossature d'une carte de demande — même gabarit que la carte réelle.
-class SqueletteCarte extends StatelessWidget {
-  const SqueletteCarte({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return CarteBlanche(
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Squelette(hauteur: 44, largeur: 44, rayon: 13),
-          const SizedBox(width: 13),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const [
-                Squelette(hauteur: 15, largeur: 120),
-                SizedBox(height: 9),
-                Squelette(hauteur: 12),
-                SizedBox(height: 7),
-                Squelette(hauteur: 12, largeur: 90),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

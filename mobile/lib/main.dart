@@ -45,7 +45,7 @@ class OneleApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        // Au-delà de 1,4x, les cartes et l'en-tête déborderaient : on bride
+        // Au-delà de 1,4x, la barre d'onglets et les lignes déborderaient : on bride
         // l'agrandissement système tout en servant l'accessibilité courante.
         builder: (context, child) {
           final mq = MediaQuery.of(context);
@@ -87,21 +87,19 @@ class _EcranDemarrage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      backgroundColor: AppColors.rail,
       body: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            BrandStamp(taille: 56, surFondSombre: true),
-            SizedBox(height: 20),
-            Wordmark(taille: 22, couleur: AppColors.railInk),
-            SizedBox(height: 26),
+            Marque(hauteur: 48),
+            SizedBox(height: 28),
             SizedBox(
               height: 20,
               width: 20,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: AppColors.railAccent,
+                color: AppColors.encre,
+                semanticsLabel: 'Chargement',
               ),
             ),
           ],

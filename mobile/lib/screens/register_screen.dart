@@ -76,19 +76,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const Text(
-                  'Vos informations',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+                  'Le service RH s’en sert pour identifier vos demandes.',
+                  style: AppText.petit,
                 ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Elles permettront au service RH d’identifier vos demandes.',
-                  style: TextStyle(
-                    color: AppColors.inkMuted,
-                    fontSize: 14,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
 
                 if (_error != null) ...[
                   ErrorBanner(message: _error!),
@@ -121,10 +112,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _email,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    prefixIcon: Icon(Icons.mail_outline, size: 20),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Email'),
                   keyboardType: TextInputType.emailAddress,
                   textInputAction: TextInputAction.next,
                   autocorrect: false,
@@ -136,8 +124,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _telephone,
                   decoration: const InputDecoration(
                     labelText: 'Téléphone',
-                    helperText: 'Optionnel',
-                    prefixIcon: Icon(Icons.phone_outlined, size: 20),
+                    helperText: 'Facultatif',
                   ),
                   keyboardType: TextInputType.phone,
                   textInputAction: TextInputAction.next,
@@ -147,15 +134,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   controller: _password,
                   decoration: InputDecoration(
                     labelText: 'Mot de passe',
-                    helperText: '8 caractères minimum',
-                    prefixIcon: const Icon(Icons.lock_outline, size: 20),
+                    helperText: '8 caractères au minimum',
                     suffixIcon: IconButton(
                       icon: Icon(
                         _masque
                             ? Icons.visibility_outlined
                             : Icons.visibility_off_outlined,
                         size: 20,
-                        color: AppColors.inkMuted,
+                        color: AppColors.texte2,
                       ),
                       onPressed: () => setState(() => _masque = !_masque),
                       tooltip: _masque ? 'Afficher' : 'Masquer',
@@ -168,18 +154,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 26),
 
-                ElevatedButton(
+                PrimaryButton(
+                  libelle: 'Créer mon compte',
                   onPressed: _submitting ? null : _submit,
-                  child: _submitting
-                      ? const SizedBox(
-                          height: 19,
-                          width: 19,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Text('Créer mon compte'),
+                  chargement: _submitting,
                 ),
               ],
             ),

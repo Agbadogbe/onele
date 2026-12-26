@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../models/activite.dart';
@@ -10,8 +9,9 @@ import '../services/auth_provider.dart';
 import '../services/onele_api.dart';
 import '../services/realtime_provider.dart';
 import '../theme/app_theme.dart';
-import '../widgets/carte_activite.dart';
+import '../utils/dates.dart';
 import '../widgets/common.dart';
+import '../widgets/planning.dart';
 import '../widgets/status_badge.dart';
 import 'demande_detail_screen.dart';
 import 'home_shell.dart';
@@ -29,6 +29,7 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
   List<Demande> _demandes = [];
   MonActivite? _activite;
   bool _loading = true;
+  bool _erreur = false;
   String _filtre = 'toutes';
 
   StreamSubscription<Demande>? _ecoute;
@@ -86,7 +87,9 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    // Un rafraîchissement garde la liste à l'écran : seul le premier
+    // chargement montre les lignes d'attente.
+    if (_demandes.isEmpty) setState(() => _loading = true);
     try {
       // Les deux appels partent ensemble : l'accueil n'attend pas deux allers-retours.
       final (toutes, activite) = await (
@@ -98,23 +101,20 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
         _demandes = toutes;
         _activite = activite;
         _loading = false;
+        _erreur = false;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _erreur = true;
+      });
     }
   }
 
-  List<Demande> get _filtrees {
-    switch (_filtre) {
-      case 'en_attente':
-        return _demandes.where((d) => d.statut == 'en_attente').toList();
-      case 'traitees':
-        return _demandes.where((d) => d.statut != 'en_attente').toList();
-      default:
-        return _demandes;
-    }
-  }
+  List<Demande> get _filtrees => _filtre == 'toutes'
+      ? _demandes
+      : _demandes.where((d) => d.statut == _filtre).toList();
 
   int _compte(String statut) =>
       _demandes.where((d) => d.statut == statut).length;
@@ -140,163 +140,127 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
     final user = context.watch<AuthProvider>().user;
     final liste = _filtrees;
     final marge = margeLaterale(context);
+    final vide = !_loading && !_erreur && _demandes.isEmpty;
 
     return Scaffold(
       body: Column(
         children: [
-          DarkHeader(
-            sousTitre: 'MES DEMANDES',
-            titre: 'Bonjour, ${user?.prenom ?? ''}',
-            action: GestureDetector(
-              onTap: () => Onglets.of(context)?.allerA(3),
-              child: Container(
-                padding: const EdgeInsets.all(2.5),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.railAccent.withValues(alpha: 0.4),
-                    width: 1.4,
-                  ),
-                ),
-                child: Avatar(
-                  prenom: user?.prenom ?? '',
-                  nom: user?.nom ?? '',
-                  taille: 40,
-                  surFondSombre: true,
-                ),
+          EnTete(
+            titre: 'Mes demandes',
+            action: Semantics(
+              button: true,
+              label: 'Ouvrir mon profil',
+              excludeSemantics: true,
+              child: InkResponse(
+                onTap: () => Onglets.of(context)?.allerA(3),
+                radius: 26,
+                child: Avatar(prenom: user?.prenom ?? '', nom: user?.nom ?? ''),
               ),
             ),
-            // Sur un écran bas de plafond, les compteurs cèdent la place à la liste.
-            bas: ecranBas(context)
-                ? null
-                : Row(
-                    children: [
-                      _Compteur(
-                        valeur: _compte('en_attente'),
-                        libelle: 'En attente',
-                        couleur: AppColors.warnLine,
-                      ),
-                      _Compteur(
-                        valeur: _compte('validee'),
-                        libelle: 'Validées',
-                        couleur: AppColors.okLine,
-                      ),
-                      _Compteur(
-                        valeur: _compte('refusee'),
-                        libelle: 'Refusées',
-                        couleur: AppColors.dangerLine,
-                      ),
-                    ],
-                  ),
           ),
-
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
-              color: AppColors.brand,
-              child: _loading
-                  ? ListView(
-                      padding: EdgeInsets.fromLTRB(marge, 16, marge, 24),
-                      children: const [
-                        SqueletteCarte(),
-                        SizedBox(height: 10),
-                        SqueletteCarte(),
-                        SizedBox(height: 10),
-                        SqueletteCarte(),
-                        SizedBox(height: 10),
-                        SqueletteCarte(),
-                      ],
-                    )
-                  : liste.isEmpty
-                  ? ListView(
-                      children: [
-                        const SizedBox(height: 40),
-                        EmptyState(
-                          icone: Icons.inbox_outlined,
-                          titre: _filtre == 'toutes'
-                              ? 'Aucune demande'
-                              : 'Rien dans ce filtre',
-                          texte: _filtre == 'toutes'
-                              ? 'Déposez votre première demande de congé, de permission ou de matériel.'
-                              : 'Changez de filtre pour voir vos autres demandes.',
-                          action: _filtre == 'toutes'
-                              ? FilledButton.icon(
-                                  onPressed: _creer,
-                                  icon: const Icon(Icons.add, size: 18),
-                                  label: const Text('Nouvelle demande'),
-                                  style: FilledButton.styleFrom(
-                                    backgroundColor: AppColors.brand,
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 13,
-                                    ),
-                                  ),
-                                )
-                              : null,
+              color: AppColors.encre,
+              child: CustomScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  if (_erreur)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(marge, 4, marge, 12),
+                      sliver: SliverToBoxAdapter(
+                        child: ErrorBanner(
+                          message: 'Vos demandes n’ont pas pu être chargées.',
+                          onReessayer: _load,
                         ),
-                      ],
-                    )
-                  // Le résumé et les filtres défilent avec la liste : ils
-                  // rendent la hauteur au contenu dès qu'on descend.
-                  : CustomScrollView(
-                      slivers: [
-                        if (_activite != null)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(marge, 14, marge, 4),
-                              child: TweenAnimationBuilder<double>(
-                                tween: Tween(begin: 0, end: 1),
-                                duration: const Duration(milliseconds: 420),
-                                curve: Curves.easeOutCubic,
-                                builder: (_, v, enfant) => Opacity(
-                                  opacity: v,
-                                  child: Transform.translate(
-                                    offset: Offset(0, 10 * (1 - v)),
-                                    child: enfant,
-                                  ),
-                                ),
-                                child: CarteActivite(activite: _activite!),
-                              ),
-                            ),
-                          ),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(marge, 14, marge, 6),
-                            child: Row(
-                              children: [
-                                _puce('toutes', 'Toutes'),
-                                const SizedBox(width: 8),
-                                _puce('en_attente', 'En attente'),
-                                const SizedBox(width: 8),
-                                _puce('traitees', 'Traitées'),
-                              ],
-                            ),
-                          ),
-                        ),
-                        SliverPadding(
-                          padding: EdgeInsets.fromLTRB(marge, 4, marge, 96),
-                          sliver: SliverList.separated(
-                            itemCount: liste.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: 10),
-                            itemBuilder: (context, i) => EntreeAnimee(
-                              rang: i,
-                              child: _CarteDemande(
-                                demande: liste[i],
-                                surbrillance: _recentes.contains(liste[i].id),
-                                onTap: () => _ouvrir(liste[i]),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
+                  if (_loading)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(marge, 4, marge, 24),
+                      sliver: const SliverToBoxAdapter(child: Squelette()),
+                    )
+                  else if (vide)
+                    SliverToBoxAdapter(
+                      child: EmptyState(
+                        titre: 'Aucune demande',
+                        texte: 'Congé, permission ou matériel : vos demandes et leur réponse s’afficheront ici.',
+                        action: PrimaryButton(
+                          libelle: 'Nouvelle demande',
+                          onPressed: _creer,
+                        ),
+                      ),
+                    )
+                  // Le planning et les filtres défilent avec la liste : ils
+                  // rendent la hauteur au contenu dès qu'on descend.
+                  else if (_demandes.isNotEmpty) ...[
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(marge, 0, marge, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: Column(
+                          children: [
+                            MonPlanning(demandes: _demandes),
+                            if (_activite != null) ...[
+                              const SizedBox(height: 12),
+                              _Reperes(activite: _activite!),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.only(top: 14, bottom: 12),
+                      sliver: SliverToBoxAdapter(
+                        child: Filtres(
+                          marge: marge,
+                          actif: _filtre,
+                          onChange: (cle) => setState(() => _filtre = cle),
+                          choix: [
+                            ('toutes', 'Toutes', _demandes.length),
+                            ('en_attente', 'En attente', _compte('en_attente')),
+                            ('validee', 'Validées', _compte('validee')),
+                            ('refusee', 'Refusées', _compte('refusee')),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (liste.isEmpty)
+                      const SliverToBoxAdapter(
+                        child: EmptyState(
+                          titre: 'Rien dans ce filtre',
+                          texte: 'Vos autres demandes sont dans « Toutes ».',
+                        ),
+                      )
+                    else
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(marge, 0, marge, 96),
+                        sliver: DecoratedSliver(
+                          position: DecorationPosition.foreground,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(AppRadius.bloc),
+                            border: Border.all(color: AppColors.trait),
+                          ),
+                          sliver: SliverList.builder(
+                            itemCount: liste.length,
+                            itemBuilder: (context, i) => LigneDeBloc(
+                              rang: i,
+                              total: liste.length,
+                              surbrillance: _recentes.contains(liste[i].id),
+                              onTap: () => _ouvrir(liste[i]),
+                              child: _LigneDemande(demande: liste[i]),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
             ),
           ),
         ],
       ),
-      // L'écran vide porte déjà son propre bouton : pas de doublon avec le FAB.
-      floatingActionButton: (!_loading && liste.isEmpty && _filtre == 'toutes')
+      // L'écran vide porte déjà son propre bouton : pas de doublon ici.
+      floatingActionButton: vide
           ? null
           : FloatingActionButton.extended(
               onPressed: _creer,
@@ -305,80 +269,35 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
             ),
     );
   }
-
-  Widget _puce(String cle, String libelle) {
-    final actif = _filtre == cle;
-
-    return GestureDetector(
-      onTap: () => setState(() => _filtre = cle),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-        decoration: BoxDecoration(
-          color: actif ? AppColors.brandSoft : AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(
-            color: actif ? AppColors.brandLine : AppColors.line,
-          ),
-        ),
-        child: Text(
-          libelle,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: actif ? FontWeight.w600 : FontWeight.w400,
-            color: actif ? AppColors.brand : AppColors.inkMuted,
-          ),
-        ),
-      ),
-    );
-  }
 }
 
-/// Compteur affiché dans l'en-tête sombre.
-class _Compteur extends StatelessWidget {
-  final int valeur;
-  final String libelle;
-  final Color couleur;
+/// Les trois réponses qu'on vient chercher : ce qui m'est accordé, dans combien de
+/// temps on me répond, quand je pars.
+class _Reperes extends StatelessWidget {
+  final MonActivite activite;
 
-  const _Compteur({
-    required this.valeur,
-    required this.libelle,
-    required this.couleur,
-  });
+  const _Reperes({required this.activite});
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
+    final delai = formaterDelai(activite.delaiReponseMoyenHeures);
+    final prochaine = activite.prochaineDemande;
+
+    return Bloc(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: couleur,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 7),
-              CompteurAnime(
-                valeur: valeur,
-                style: titreDisplay(
-                  taille: 23,
-                  couleur: AppColors.railInk,
-                  graisse: FontWeight.w700,
-                  hauteur: 1,
-                  espacement: -0.4,
-                ),
-              ),
-            ],
+          LigneValeur(
+            premiere: true,
+            libelle: 'Congés validés en ${DateTime.now().year}',
+            valeur: pluriel(activite.joursCongesPris, 'jour'),
           ),
-          const SizedBox(height: 2),
-          Text(
-            libelle,
-            style: const TextStyle(color: AppColors.railMuted, fontSize: 12),
+          if (delai != null)
+            LigneValeur(libelle: 'Délai de réponse moyen', valeur: delai),
+          LigneValeur(
+            libelle: 'Prochaine échéance',
+            valeur: prochaine == null
+                ? 'Rien de prévu'
+                : echeance(prochaine.dateDebut),
           ),
         ],
       ),
@@ -386,158 +305,39 @@ class _Compteur extends StatelessWidget {
   }
 }
 
-class _CarteDemande extends StatelessWidget {
+class _LigneDemande extends StatelessWidget {
   final Demande demande;
-  final bool surbrillance;
-  final VoidCallback onTap;
 
-  const _CarteDemande({
-    required this.demande,
-    required this.onTap,
-    this.surbrillance = false,
-  });
+  const _LigneDemande({required this.demande});
 
-  /// Deux encodages qui ne se marchent pas dessus : la tuile porte le type,
-  /// le liseré porte le statut. Chacun répond à une question différente.
   @override
   Widget build(BuildContext context) {
-    final df = DateFormat('d MMM', 'fr_FR');
-    final memeJour = demande.dateDebut == demande.dateFin;
-    final periode = memeJour
-        ? df.format(demande.dateDebut)
-        : '${df.format(demande.dateDebut)} au ${df.format(demande.dateFin)}';
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 320),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        boxShadow: surbrillance
-            ? AppShadows.teinte(AppColors.brandHi)
-            : AppShadows.carte,
-      ),
-      child: Material(
-        color: surbrillance ? AppColors.brandSoft : AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Le liseré de statut court sur toute la hauteur : il se lit
-                // du coin de l'œil, avant même le libellé de la pastille.
-                Container(width: 4, color: statutColor(demande.statut)),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(13, 13, 12, 13),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        TypeTile(type: demande.type),
-                        const SizedBox(width: 13),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      typeLabel(demande.type),
-                                      style: titreDisplay(
-                                        taille: 17,
-                                        graisse: FontWeight.w600,
-                                        espacement: -0.2,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  StatusBadge(
-                                    statut: demande.statut,
-                                    compact: true,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 5),
-                              Text(
-                                demande.resumeDetail,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.ink2,
-                                  fontSize: 13.5,
-                                  height: 1.35,
-                                ),
-                              ),
-                              const SizedBox(height: 9),
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.calendar_today_outlined,
-                                    size: 13,
-                                    color: AppColors.faint,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      periode,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: AppColors.faint,
-                                        fontSize: 12.5,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    width: 3,
-                                    height: 3,
-                                    decoration: const BoxDecoration(
-                                      color: AppColors.line2,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _depuis(demande.createdAt),
-                                    style: const TextStyle(
-                                      color: AppColors.faint,
-                                      fontSize: 12.5,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Padding(
-                          padding: EdgeInsets.only(left: 4, top: 13),
-                          child: Icon(
-                            Icons.chevron_right,
-                            size: 20,
-                            color: AppColors.faint,
-                          ),
-                        ),
-                      ],
-                    ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Jour(date: demande.dateDebut),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(typeLabel(demande.type), style: AppText.fort),
                   ),
-                ),
-              ],
-            ),
+                  StatusBadge(statut: demande.statut),
+                ],
+              ),
+              Text(demande.resumeDetail, style: AppText.petit),
+              Text(
+                'Déposée ${ilYA(demande.createdAt)}',
+                style: AppText.discret,
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
-  }
-
-  /// Un dépôt daté « il y a 3 j » se situe sans calcul mental ; la date
-  /// exacte, elle, vit sur la fiche.
-  static String _depuis(DateTime date) {
-    final ecart = DateTime.now().difference(date);
-    if (ecart.inMinutes < 60) return 'à l’instant';
-    if (ecart.inHours < 24) return 'il y a ${ecart.inHours} h';
-    if (ecart.inDays < 31) return 'il y a ${ecart.inDays} j';
-    return 'il y a ${(ecart.inDays / 30).round()} mois';
   }
 }

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../models/materiel.dart';
 import '../services/onele_api.dart';
 import '../theme/app_theme.dart';
+import '../utils/dates.dart';
 import '../widgets/common.dart';
 
 class NewDemandeScreen extends StatefulWidget {
@@ -101,8 +101,16 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
     );
   }
 
+  /// Une permission dure rarement zéro minute : l'heure de fin part une heure
+  /// après le début, dans la limite de la journée.
+  static TimeOfDay? _apres(TimeOfDay? debut) => debut == null
+      ? null
+      : debut.hour < 23
+      ? TimeOfDay(hour: debut.hour + 1, minute: debut.minute)
+      : const TimeOfDay(hour: 23, minute: 59);
+
   String _fmtDate(DateTime? d) =>
-      d == null ? 'Choisir une date' : DateFormat('dd/MM/yyyy').format(d);
+      d == null ? 'Choisir une date' : formaterPeriode(d, d);
   String _fmtHeure(TimeOfDay? t) => t == null ? 'Choisir' : t.format(context);
   String _versApi(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
@@ -114,7 +122,10 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
       switch (_type) {
         case 'conge':
           if (_debut == null || _fin == null || _nombreJours.text.isEmpty) {
-            throw 'Merci de renseigner les dates et le nombre de jours.';
+            throw 'Indiquez les dates et le nombre de jours.';
+          }
+          if (_fin!.isBefore(_debut!)) {
+            throw 'La date de fin tombe avant la date de début.';
           }
           setState(() => _submitting = true);
           await _api.creerDemandeConge(
@@ -128,7 +139,10 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
               _heureDebut == null ||
               _heureFin == null ||
               _motifPermission.text.isEmpty) {
-            throw 'Merci de compléter tous les champs.';
+            throw 'Il manque une information : tous les champs sont nécessaires.';
+          }
+          if (_versApi(_heureFin!).compareTo(_versApi(_heureDebut!)) <= 0) {
+            throw 'L’heure de fin doit venir après l’heure de début.';
           }
           setState(() => _submitting = true);
           await _api.creerDemandePermission(
@@ -141,7 +155,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
           if (_dateMateriel == null ||
               _materielChoisi == null ||
               _quantite.text.isEmpty) {
-            throw 'Merci de compléter tous les champs.';
+            throw 'Il manque une information : tous les champs sont nécessaires.';
           }
           setState(() => _submitting = true);
           await _api.creerDemandeMateriel(
@@ -168,29 +182,28 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
-            margeLaterale(context, minimum: 20),
-            6,
-            margeLaterale(context, minimum: 20),
+            margeLaterale(context, minimum: 16),
+            0,
+            margeLaterale(context, minimum: 16),
             28,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('TYPE DE DEMANDE', style: eyebrowStyle),
-              const SizedBox(height: 10),
+              const TitreSection('Que demandez-vous ?'),
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _carteType('conge'),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     _carteType('permission'),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
                     _carteType('materiel'),
                   ],
                 ),
               ),
-              const SizedBox(height: 26),
+              const SizedBox(height: 20),
 
               if (_error != null) ...[
                 ErrorBanner(message: _error!),
@@ -203,10 +216,9 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
 
               const SizedBox(height: 28),
               PrimaryButton(
-                libelle: 'Soumettre la demande',
+                libelle: 'Envoyer la demande',
                 onPressed: _submitting ? null : _submit,
                 chargement: _submitting,
-                icone: Icons.send_outlined,
               ),
             ],
           ),
@@ -215,61 +227,47 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
     );
   }
 
-  /// Sélecteur de type : trois cartes tactiles plutôt qu'un segment étroit.
+  /// Sélecteur de type : trois cases tactiles plutôt qu'un segment étroit.
   Widget _carteType(String type) {
     final actif = _type == type;
-    final couleur = typeColor(type);
+    final couleur = actif ? AppColors.encre : AppColors.texte2;
 
     return Expanded(
-      child: GestureDetector(
-        onTap: () => setState(() {
-          _type = type;
-          _error = null;
-        }),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(
-              color: actif ? couleur : AppColors.line,
-              width: actif ? 1.6 : 1,
+      child: Semantics(
+        button: true,
+        selected: actif,
+        child: Material(
+          color: actif ? AppColors.encreVoile : AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.controle),
+            side: BorderSide(
+              color: actif ? AppColors.encre : AppColors.traitFort,
+              width: actif ? 1.5 : 1,
             ),
-            boxShadow: actif ? AppShadows.teinte(couleur) : AppShadows.carte,
           ),
-          child: Column(
-            children: [
-              // La tuile prend la couleur pleine une fois choisie : le choix
-              // se voit d'un coup d'œil, même en périphérie du regard.
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: actif ? typeGradient(type) : null,
-                  color: actif ? null : couleur.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  typeIcon(type),
-                  size: 19,
-                  color: actif ? Colors.white : couleur,
-                ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => setState(() {
+              _type = type;
+              _error = null;
+            }),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
+              child: Column(
+                children: [
+                  Icon(typeIcon(type), size: 22, color: couleur),
+                  const SizedBox(height: 6),
+                  Text(
+                    typeLabel(type),
+                    textAlign: TextAlign.center,
+                    style: AppText.corps.copyWith(
+                      color: actif ? AppColors.texte : AppColors.texte2,
+                      fontWeight: actif ? FontWeight.w500 : FontWeight.w400,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 9),
-              Text(
-                typeLabel(type),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: actif ? FontWeight.w600 : FontWeight.w400,
-                  color: actif ? AppColors.ink : AppColors.inkMuted,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -300,7 +298,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
         }),
         const SizedBox(height: 14),
         _champDate('Date de fin', _fmtDate(_fin), _fin != null, () async {
-          final d = await _choisirDate(_fin);
+          final d = await _choisirDate(_fin ?? _debut);
           if (d != null) setState(() => _fin = d);
         }),
         const SizedBox(height: 14),
@@ -308,7 +306,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
           controller: _nombreJours,
           decoration: const InputDecoration(
             labelText: 'Nombre de jours',
-            helperText: 'Jours ouvrés décomptés de votre solde',
+            helperText: 'Jours ouvrés, sans les week-ends',
           ),
           keyboardType: TextInputType.number,
         ),
@@ -351,7 +349,9 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
                 _fmtHeure(_heureFin),
                 _heureFin != null,
                 () async {
-                  final t = await _choisirHeure(_heureFin);
+                  final t = await _choisirHeure(
+                    _heureFin ?? _apres(_heureDebut),
+                  );
                   if (t != null) setState(() => _heureFin = t);
                 },
                 icone: Icons.schedule_outlined,
@@ -364,7 +364,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
           controller: _motifPermission,
           decoration: const InputDecoration(
             labelText: 'Motif',
-            hintText: 'Rendez-vous médical, démarche administrative…',
+            helperText: 'Rendez-vous médical, démarche administrative…',
           ),
           maxLines: 2,
         ),
@@ -396,7 +396,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
                 (m) => DropdownMenuItem(
                   value: m,
                   child: Text(
-                    '${m.nom}  ·  ${m.quantiteDisponible} dispo.',
+                    '${m.nom} (${m.quantiteDisponible} en stock)',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -415,7 +415,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
           controller: _motifMateriel,
           decoration: const InputDecoration(
             labelText: 'Motif',
-            hintText: 'Équipement du poste, présentation client…',
+            helperText: 'Équipement du poste, présentation client…',
           ),
           maxLines: 2,
         ),
@@ -433,17 +433,17 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
   }) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.sm),
+      borderRadius: BorderRadius.circular(AppRadius.controle),
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
-          suffixIcon: Icon(icone, size: 19, color: AppColors.inkMuted),
+          suffixIcon: Icon(icone, size: 19, color: AppColors.texte2),
         ),
         child: Text(
           valeur,
           style: TextStyle(
             fontSize: 15,
-            color: rempli ? AppColors.ink : AppColors.faint,
+            color: rempli ? AppColors.texte : AppColors.texte3,
           ),
         ),
       ),

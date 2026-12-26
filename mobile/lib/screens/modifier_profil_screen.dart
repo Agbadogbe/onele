@@ -64,7 +64,7 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
       context.read<AuthProvider>().remplacerUtilisateur(maj);
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Fiche mise à jour.')),
+        const SnackBar(content: Text('Informations mises à jour')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -77,7 +77,7 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final marge = margeLaterale(context, minimum: 20);
+    final marge = margeLaterale(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mes informations')),
@@ -94,8 +94,6 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
                     ErrorBanner(message: _erreur!),
                     const SizedBox(height: 18),
                   ],
-                  const TitreSection(libelle: 'IDENTITÉ'),
-                  const SizedBox(height: 14),
                   Row(
                     children: [
                       Expanded(
@@ -119,15 +117,10 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 26),
-                  const TitreSection(libelle: 'CONTACT'),
                   const SizedBox(height: 14),
                   TextFormField(
                     controller: _email,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      prefixIcon: Icon(Icons.mail_outline, size: 20),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Email'),
                     keyboardType: TextInputType.emailAddress,
                     autocorrect: false,
                     validator: (v) => (v == null || !v.contains('@'))
@@ -140,14 +133,12 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Téléphone',
                       helperText: 'Facultatif',
-                      prefixIcon: Icon(Icons.phone_outlined, size: 20),
                     ),
                     keyboardType: TextInputType.phone,
                   ),
                   const SizedBox(height: 30),
                   PrimaryButton(
                     libelle: 'Enregistrer',
-                    icone: Icons.check_rounded,
                     chargement: _envoi,
                     onPressed: _envoi ? null : _enregistrer,
                   ),

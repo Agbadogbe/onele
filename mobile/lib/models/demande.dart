@@ -17,7 +17,7 @@ class HistoriqueEntry {
     return HistoriqueEntry(
       action: json['action'] as String,
       commentaire: json['commentaire'] as String?,
-      dateAction: DateTime.parse(json['date_action'] as String),
+      dateAction: DateTime.parse(json['date_action'] as String).toLocal(),
       acteur:
           json['acteur'] is Map<String, dynamic> &&
               (json['acteur'] as Map).isNotEmpty
@@ -54,10 +54,15 @@ class Demande {
     this.historiques = const [],
   });
 
-  /// L'API renvoie « 14:00:00 » : on n'affiche que les heures et minutes.
+  /// L'API renvoie « 14:00:00 » ; on écrit « 14 h » ou « 14 h 30 »,
+  /// en espaces insécables pour que l'heure ne se coupe pas en fin de ligne.
   static String _heure(Object? valeur) {
-    final texte = valeur?.toString() ?? '';
-    return texte.length >= 5 ? texte.substring(0, 5) : texte;
+    final parties = (valeur?.toString() ?? '').split(':');
+    if (parties.length < 2) return '';
+    final heure = int.tryParse(parties[0]) ?? 0;
+    return parties[1] == '00'
+        ? '$heure\u00A0h'
+        : '$heure\u00A0h\u00A0${parties[1]}';
   }
 
   static String _capitaliser(Object? valeur) {
@@ -66,20 +71,23 @@ class Demande {
   }
 
   String get resumeDetail {
-    if (detail == null) return '—';
+    if (detail == null) return '';
     switch (type) {
       case 'conge':
-        return '${_capitaliser(detail!['type_conge'])} · ${detail!['nombre_jours']} j';
+        final jours = detail!['nombre_jours'];
+        return '${_capitaliser(detail!['type_conge'])}, $jours jour${jours == 1 ? '' : 's'}';
       case 'permission':
         final motif = detail!['motif']?.toString() ?? '';
         final heures =
-            '${_heure(detail!['heure_debut'])} – ${_heure(detail!['heure_fin'])}';
-        return motif.isEmpty ? heures : '$heures · $motif';
+            '${_heure(detail!['heure_debut'])} à ${_heure(detail!['heure_fin'])}';
+        return motif.isEmpty ? heures : '$motif, $heures';
       case 'materiel':
-        final materiel = detail!['materiel'] as Map<String, dynamic>?;
-        return '${materiel?['nom'] ?? ''} ×${detail!['quantite']}';
+        final nom =
+            (detail!['materiel'] as Map<String, dynamic>?)?['nom'] ?? '';
+        final quantite = detail!['quantite'];
+        return quantite == 1 ? '$nom' : '$nom, $quantite unités';
       default:
-        return '—';
+        return '';
     }
   }
 
@@ -102,7 +110,7 @@ class Demande {
           ? AppUser.fromJson(json['validateur'] as Map<String, dynamic>)
           : null,
       detail: json['detail'] as Map<String, dynamic>?,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
       historiques: (json['historiques'] as List<dynamic>? ?? [])
           .map((e) => HistoriqueEntry.fromJson(e as Map<String, dynamic>))
           .toList(),

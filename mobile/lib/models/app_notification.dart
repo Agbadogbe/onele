@@ -19,7 +19,7 @@ class AppNotification {
       demandeId: json['demande_id'] as int?,
       message: json['message'] as String,
       lue: json['lue'] as bool? ?? false,
-      createdAt: DateTime.parse(json['created_at'] as String),
+      createdAt: DateTime.parse(json['created_at'] as String).toLocal(),
     );
   }
 }

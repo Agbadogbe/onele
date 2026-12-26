@@ -70,76 +70,37 @@ class _HomeShellState extends State<HomeShell> {
     if (!mounted) return;
 
     final refusee = notification.message.toLowerCase().contains('refus');
-    final couleur = refusee ? AppColors.dangerLine : AppColors.okLine;
     // `width` et `margin` s'excluent : sur écran large on fixe la largeur,
-    // sinon on garde la marge qui colle la bannière aux bords.
+    // sinon on garde la marge qui décolle le message des bords.
     final large = MediaQuery.sizeOf(context).width > largeurLecture + 40;
 
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.rail,
-          elevation: 12,
           duration: const Duration(seconds: 5),
           width: large ? largeurLecture : null,
-          margin: large ? null : const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
+          margin: large ? null : const EdgeInsets.fromLTRB(12, 0, 12, 12),
           content: Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: couleur.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  refusee ? Icons.close_rounded : Icons.check_rounded,
-                  size: 19,
-                  color: couleur,
-                ),
+              Icon(
+                refusee ? Icons.close : Icons.check,
+                size: 20,
+                color: Colors.white,
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'À L’INSTANT',
-                      style: TextStyle(
-                        color: AppColors.railMuted,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.12 * 10.5,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      notification.message,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AppColors.railInk,
-                        fontSize: 14,
-                        height: 1.3,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  notification.message,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
           action: SnackBarAction(
             label: 'Voir',
-            textColor: AppColors.railAccent,
+            textColor: const Color(0xFF9CCAE0),
             onPressed: () => setState(() => _index = 2),
           ),
         ),
@@ -165,8 +126,8 @@ class _HomeShellState extends State<HomeShell> {
   }
 }
 
-/// Barre d'onglets maison : l'onglet actif porte la tuile de marque, les
-/// autres restent en encre sourde. Le compteur ne vit que sur les alertes.
+/// Barre d'onglets : l'onglet ouvert prend l'accent, les autres restent gris.
+/// Seules les alertes portent un compteur.
 class _BarreOnglets extends StatelessWidget {
   final int index;
   final int nonLues;
@@ -179,10 +140,10 @@ class _BarreOnglets extends StatelessWidget {
   });
 
   static const _onglets = [
-    (Icons.inbox_outlined, Icons.inbox_rounded, 'Demandes'),
+    (Icons.inbox_outlined, Icons.inbox, 'Demandes'),
     (Icons.inventory_2_outlined, Icons.inventory_2, 'Matériel'),
-    (Icons.notifications_outlined, Icons.notifications_rounded, 'Alertes'),
-    (Icons.person_outline, Icons.person_rounded, 'Profil'),
+    (Icons.notifications_outlined, Icons.notifications, 'Alertes'),
+    (Icons.person_outline, Icons.person, 'Profil'),
   ];
 
   @override
@@ -190,131 +151,63 @@ class _BarreOnglets extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.line)),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x0F0E1C18),
-            blurRadius: 20,
-            offset: Offset(0, -6),
-          ),
-        ],
+        border: Border(top: BorderSide(color: AppColors.trait)),
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-          child: ZoneLecture(
-            child: Row(
-              children: List.generate(_onglets.length, (i) {
-                final actif = i == index;
-                final (icone, iconeActive, libelle) = _onglets[i];
-
-                return Expanded(
-                  child: InkWell(
-                    onTap: () => onChange(i),
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            width: 46,
-                            height: 32,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              gradient: actif ? AppColors.gradBrand : null,
-                              borderRadius: BorderRadius.circular(11),
-                              boxShadow: actif
-                                  ? AppShadows.teinte(AppColors.brand)
-                                  : null,
+        child: ZoneLecture(
+          child: Row(
+            children: [
+              for (final (i, (icone, pleine, libelle)) in _onglets.indexed)
+                Expanded(
+                  child: Semantics(
+                    selected: i == index,
+                    button: true,
+                    child: InkWell(
+                      onTap: () => onChange(i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 9),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Badge(
+                              isLabelVisible: i == 2 && nonLues > 0,
+                              backgroundColor: AppColors.non,
+                              label: Text(nonLues > 99 ? '99+' : '$nonLues'),
+                              child: Icon(
+                                i == index ? pleine : icone,
+                                size: 23,
+                                color: i == index
+                                    ? AppColors.encre
+                                    : AppColors.texte2,
+                              ),
                             ),
-                            child: _IconeOnglet(
-                              icone: actif ? iconeActive : icone,
-                              couleur: actif
-                                  ? Colors.white
-                                  : AppColors.inkMuted,
-                              // Seul l'onglet Alertes porte un compteur.
-                              compteur: i == 2 ? nonLues : 0,
+                            const SizedBox(height: 4),
+                            Text(
+                              libelle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                height: 1.2,
+                                fontWeight: i == index
+                                    ? FontWeight.w500
+                                    : FontWeight.w400,
+                                color: i == index
+                                    ? AppColors.encre
+                                    : AppColors.texte2,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            libelle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: actif
-                                  ? FontWeight.w600
-                                  : FontWeight.w400,
-                              color: actif
-                                  ? AppColors.brand
-                                  : AppColors.inkMuted,
-                            ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                );
-              }),
-            ),
+                ),
+            ],
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Icône d'onglet, éventuellement surmontée du nombre de notifications non lues.
-class _IconeOnglet extends StatelessWidget {
-  final IconData icone;
-  final Color couleur;
-  final int compteur;
-
-  const _IconeOnglet({
-    required this.icone,
-    required this.couleur,
-    required this.compteur,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final icone = Icon(this.icone, size: 21, color: couleur);
-    if (compteur <= 0) return icone;
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        icone,
-        Positioned(
-          top: -5,
-          right: -9,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 17),
-            height: 17,
-            alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            decoration: BoxDecoration(
-              color: AppColors.danger,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-              border: Border.all(color: AppColors.surface, width: 1.6),
-            ),
-            child: Text(
-              compteur > 99 ? '99+' : '$compteur',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                height: 1,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

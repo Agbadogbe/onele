@@ -42,7 +42,7 @@ class _MotDePasseScreenState extends State<MotDePasseScreen> {
   }
 
   /// Force estimée sur quatre crans : longueur d'abord, variété ensuite.
-  /// Le serveur, lui, n'exige que huit caractères — la jauge conseille.
+  /// Le serveur, lui, n'exige que huit caractères : la jauge conseille.
   int get _force {
     final mdp = _nouveau.text;
     if (mdp.isEmpty) return 0;
@@ -54,7 +54,8 @@ class _MotDePasseScreenState extends State<MotDePasseScreen> {
     if (RegExp(r'[A-Z]').hasMatch(mdp) && RegExp(r'[a-z]').hasMatch(mdp)) {
       score++;
     }
-    if (RegExp(r'[0-9]').hasMatch(mdp) || RegExp(r'[^A-Za-z0-9]').hasMatch(mdp)) {
+    if (RegExp(r'[0-9]').hasMatch(mdp) ||
+        RegExp(r'[^A-Za-z0-9]').hasMatch(mdp)) {
       score++;
     }
     // Sous huit caractères le serveur refusera : la jauge ne promet jamais
@@ -79,7 +80,9 @@ class _MotDePasseScreenState extends State<MotDePasseScreen> {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Mot de passe modifié. Les autres appareils sont déconnectés.'),
+          content: Text(
+            'Mot de passe modifié. Les autres appareils sont déconnectés.',
+          ),
         ),
       );
     } catch (e) {
@@ -93,7 +96,7 @@ class _MotDePasseScreenState extends State<MotDePasseScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final marge = margeLaterale(context, minimum: 20);
+    final marge = margeLaterale(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Mot de passe')),
@@ -115,7 +118,6 @@ class _MotDePasseScreenState extends State<MotDePasseScreen> {
                     obscureText: _masqueActuel,
                     decoration: InputDecoration(
                       labelText: 'Mot de passe actuel',
-                      prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       suffixIcon: _OeilBouton(
                         masque: _masqueActuel,
                         onTap: () =>
@@ -125,15 +127,12 @@ class _MotDePasseScreenState extends State<MotDePasseScreen> {
                     validator: (v) =>
                         (v == null || v.isEmpty) ? 'Champ requis' : null,
                   ),
-                  const SizedBox(height: 26),
-                  const TitreSection(libelle: 'NOUVEAU'),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 24),
                   TextFormField(
                     controller: _nouveau,
                     obscureText: _masqueNouveau,
                     decoration: InputDecoration(
                       labelText: 'Nouveau mot de passe',
-                      prefixIcon: const Icon(Icons.lock_reset, size: 20),
                       suffixIcon: _OeilBouton(
                         masque: _masqueNouveau,
                         onTap: () =>
@@ -152,46 +151,19 @@ class _MotDePasseScreenState extends State<MotDePasseScreen> {
                     obscureText: _masqueNouveau,
                     decoration: const InputDecoration(
                       labelText: 'Confirmer le nouveau mot de passe',
-                      prefixIcon: Icon(Icons.check_circle_outline, size: 20),
                     ),
-                    validator: (v) =>
-                        v != _nouveau.text ? 'La confirmation ne correspond pas' : null,
+                    validator: (v) => v != _nouveau.text
+                        ? 'La confirmation ne correspond pas'
+                        : null,
                   ),
                   const SizedBox(height: 20),
-                  Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: AppColors.brandSoft,
-                      borderRadius: BorderRadius.circular(AppRadius.sm),
-                      border: Border.all(color: AppColors.brandLine),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(
-                          Icons.shield_outlined,
-                          size: 18,
-                          color: AppColors.brand,
-                        ),
-                        const SizedBox(width: 10),
-                        const Expanded(
-                          child: Text(
-                            'Vos autres appareils seront déconnectés. '
-                            'Celui-ci reste ouvert.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.4,
-                              color: AppColors.brand,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  const Text(
+                    'Vos autres appareils seront déconnectés. Celui-ci reste connecté.',
+                    style: AppText.petit,
                   ),
                   const SizedBox(height: 26),
                   PrimaryButton(
                     libelle: 'Changer le mot de passe',
-                    icone: Icons.check_rounded,
                     chargement: _envoi,
                     onPressed: _envoi ? null : _enregistrer,
                   ),
@@ -219,13 +191,13 @@ class _OeilBouton extends StatelessWidget {
       icon: Icon(
         masque ? Icons.visibility_outlined : Icons.visibility_off_outlined,
         size: 20,
-        color: AppColors.inkMuted,
+        color: AppColors.texte2,
       ),
     );
   }
 }
 
-/// Quatre segments qui se remplissent — la longueur de la barre dit la force,
+/// Quatre segments qui se remplissent : la longueur de la barre dit la force,
 /// la couleur ne fait que la doubler, et le libellé la nomme.
 class _Jauge extends StatelessWidget {
   final int force;
@@ -234,10 +206,10 @@ class _Jauge extends StatelessWidget {
 
   static const _libelles = ['', 'Trop court', 'Correct', 'Bon', 'Solide'];
   static const _teintes = [
-    AppColors.line2,
-    AppColors.danger,
-    AppColors.warn,
-    AppColors.brand,
+    AppColors.traitFort,
+    AppColors.non,
+    AppColors.attente,
+    AppColors.encre,
     AppColors.ok,
   ];
 
@@ -252,7 +224,7 @@ class _Jauge extends StatelessWidget {
               duration: const Duration(milliseconds: 260),
               height: 4,
               decoration: BoxDecoration(
-                color: i <= force ? _teintes[force] : AppColors.line,
+                color: i <= force ? _teintes[force] : AppColors.trait,
                 borderRadius: BorderRadius.circular(3),
               ),
             ),
