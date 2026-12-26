@@ -1,12 +1,9 @@
-import { IconInboxEmpty } from './Icons';
-
-export default function EmptyState({ titre, texte, icon, action }) {
+export default function EmptyState({ titre, texte, action }) {
   return (
-    <div className="empty">
-      <div className="ico">{icon ?? <IconInboxEmpty size={22} />}</div>
+    <div className="vide">
       <strong>{titre}</strong>
       {texte && <p>{texte}</p>}
-      {action && <div style={{ marginTop: 14 }}>{action}</div>}
+      {action}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 const LABELS = {
-  en_attente: ['En attente', 'pending'],
+  en_attente: ['En attente', 'attente'],
   validee: ['Validée', 'ok'],
-  refusee: ['Refusée', 'no'],
+  refusee: ['Refusée', 'non'],
 };
 
+/** Un point et un mot : le mot porte l'information, la couleur la double. */
 export default function StatusBadge({ statut }) {
-  const [label, tone] = LABELS[statut] ?? [statut, ''];
-  return <span className={`badge ${tone}`}>{label}</span>;
+  const [label, ton] = LABELS[statut] ?? [statut, ''];
+  return <span className={`statut ${ton}`}>{label}</span>;
 }

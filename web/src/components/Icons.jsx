@@ -1,9 +1,9 @@
 /**
- * Jeu d'icônes maison — SVG inline, trait de 1.7px, grille 24.
+ * Jeu d'icônes maison — SVG inline, 16 px, trait de 1.75 sur une grille de 24.
  * Aucune dépendance : le poids reste nul et le trait reste cohérent partout.
  */
 
-function Svg({ size = 18, children, ...rest }) {
+function Svg({ size = 16, children, ...rest }) {
   return (
     <svg
       width={size}
@@ -11,7 +11,7 @@ function Svg({ size = 18, children, ...rest }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.7"
+      strokeWidth="1.75"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -58,36 +58,15 @@ export const IconClock = (p) => (
   <Svg {...p}><circle cx="12" cy="12" r="8.7" /><path d="M12 6.9V12l3.2 1.9" /></Svg>
 );
 
-export const IconCalendar = (p) => (
-  <Svg {...p}><rect x="3.3" y="5" width="17.4" height="16" rx="2.2" /><path d="M3.3 10h17.4" /><path d="M8.2 3v4" /><path d="M15.8 3v4" /></Svg>
-);
-
 export const IconSun = (p) => (
   <Svg {...p}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.2" /><path d="M12 19.3v2.2" /><path d="m5.3 5.3 1.6 1.6" /><path d="m17.1 17.1 1.6 1.6" /><path d="M2.5 12h2.2" /><path d="M19.3 12h2.2" /><path d="m5.3 18.7 1.6-1.6" /><path d="m17.1 6.9 1.6-1.6" /></Svg>
 );
 
-export const IconPending = (p) => (
-  <Svg {...p}><circle cx="12" cy="12" r="8.7" /><path d="M12 8v4.5l3 1.8" /></Svg>
-);
-
-export const IconChart = (p) => (
-  <Svg {...p}><path d="M4 20V4" /><path d="M4 20h16" /><rect x="7.5" y="12" width="3.4" height="5" rx="1" /><rect x="13.8" y="7.5" width="3.4" height="9.5" rx="1" /></Svg>
-);
-
-export const IconBell = (p) => (
-  <Svg {...p}><path d="M18 8.6a6 6 0 1 0-12 0c0 6-2.2 7.4-2.2 7.4h16.4S18 14.6 18 8.6Z" /><path d="M13.7 19.5a2 2 0 0 1-3.4 0" /></Svg>
-);
-
-export const IconShield = (p) => (
-  <Svg {...p}><path d="M12 21.5s7.5-3.6 7.5-9.3V5.8L12 2.9 4.5 5.8v6.4c0 5.7 7.5 9.3 7.5 9.3Z" /><path d="m9 12 2.2 2.2L15.3 10" /></Svg>
-);
-
-export const IconInboxEmpty = (p) => (
-  <Svg {...p}><path d="M3.5 13h4l1.4 2.4h6.2l1.4-2.4h4" /><rect x="3.5" y="4.5" width="17" height="15" rx="2.4" /></Svg>
-);
+export const IconGauche = (p) => (<Svg {...p}><path d="m14.5 6-6 6 6 6" /></Svg>);
+export const IconDroite = (p) => (<Svg {...p}><path d="m9.5 6 6 6-6 6" /></Svg>);
 
 /** Icône correspondant au type de demande. */
-export function TypeIcon({ type, size = 14 }) {
+export function TypeIcon({ type, size = 16 }) {
   if (type === 'conge') return <IconSun size={size} />;
   if (type === 'permission') return <IconClock size={size} />;
   if (type === 'materiel') return <IconBox size={size} />;

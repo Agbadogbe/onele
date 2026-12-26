@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
-import { IconCheck, IconHistory, IconX, TypeIcon } from '../components/Icons';
+import Erreur from '../components/Erreur';
+import TableSkeleton from '../components/Skeleton';
+import { capitaliser, nomComplet, pluriel } from '../format';
 
 const ACTIONS = {
-  creation: { texte: 'a déposé la demande', ton: '' },
-  validee: { texte: 'a validé la demande', ton: 'ok' },
-  refusee: { texte: 'a refusé la demande', ton: 'no' },
+  creation: ['a déposé la demande', 'Déposée', ''],
+  validee: ['a validé la demande', 'Validée', 'ok'],
+  refusee: ['a refusé la demande', 'Refusée', 'non'],
 };
 
 const TYPE_LABELS = { conge: 'congé', permission: 'permission', materiel: 'matériel' };
@@ -31,84 +32,76 @@ function libelleJour(date) {
 
   if (date.toDateString() === aujourdhui.toDateString()) return "Aujourd'hui";
   if (date.toDateString() === hier.toDateString()) return 'Hier';
-  return date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  return capitaliser(date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/ 1 /, ' 1er '));
 }
 
 export default function Historique() {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [erreur, setErreur] = useState(false);
 
-  useEffect(() => {
-    api.historiques().then(setEntries).catch(() => {}).finally(() => setLoading(false));
-  }, []);
+  function load() {
+    api.historiques()
+      .then((liste) => {
+        setEntries(liste);
+        setErreur(false);
+      })
+      .catch(() => setErreur(true))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(load, []);
 
   const jours = grouperParJour(entries);
 
   return (
     <div className="page">
-      <div className="page-head">
+      <header className="page-tete">
         <div>
           <h1>Historique</h1>
-          <p className="page-sub">Journal des actions effectuées sur les demandes.</p>
+          <p>
+            {loading || erreur ? 'Journal des dépôts et des décisions' : `${pluriel(entries.length, 'action')} sur les demandes, de la plus récente à la plus ancienne`}
+          </p>
         </div>
-        {!loading && entries.length > 0 && (
-          <span className="eyebrow">{entries.length} évènement{entries.length > 1 ? 's' : ''}</span>
-        )}
-      </div>
+      </header>
 
-      <div className="card card-pad">
-        {loading ? (
-          <div>
-            {Array.from({ length: 5 }, (_, i) => (
-              <div className="sk-row" key={i} style={{ border: 'none' }}>
-                <div className="sk sk-circle" />
-                <div className="sk" style={{ flex: 1 }} />
-              </div>
-            ))}
-          </div>
-        ) : entries.length === 0 ? (
-          <EmptyState
-            titre="Journal vide"
-            texte="Chaque création, validation ou refus de demande sera consigné ici."
-            icon={<IconHistory size={22} />}
-          />
-        ) : (
-          jours.map(({ date, items }) => (
-            <section className="day" key={date.toISOString()}>
-              <h3 className="day-head">{libelleJour(date)}</h3>
-              <ol className="timeline">
-                {items.map((h) => {
-                  const action = ACTIONS[h.action] ?? { texte: h.action, ton: '' };
-                  return (
-                    <li key={h.id}>
-                      <span className={`node ${action.ton}`}>
-                        {h.action === 'validee' ? <IconCheck size={12} />
-                          : h.action === 'refusee' ? <IconX size={12} />
-                            : <TypeIcon type={h.demande_type} size={12} />}
-                      </span>
-                      <div className="tl-body">
-                        <div className="tl-line">
-                          <Avatar prenom={h.acteur?.prenom} nom={h.acteur?.nom} size="sm" />
-                          <span>
-                            <strong>{h.acteur ? `${h.acteur.prenom} ${h.acteur.nom}` : 'Système'}</strong>
-                            {' '}{action.texte}{' '}
-                            <span className="mono" style={{ fontSize: '.82em' }}>#{h.demande_id}</span>
-                            {' '}({TYPE_LABELS[h.demande_type] ?? h.demande_type})
-                          </span>
-                          <time className="tl-time">
-                            {new Date(h.date_action).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-                          </time>
+      {erreur ? (
+        <Erreur onReessayer={load}>Le journal n’a pas pu être chargé.</Erreur>
+      ) : (
+        <div className="bloc">
+          {loading ? (
+            <TableSkeleton rows={8} />
+          ) : entries.length === 0 ? (
+            <EmptyState titre="Journal vide" texte="Chaque dépôt, validation ou refus sera consigné ici." />
+          ) : (
+            jours.map(({ date, items }) => (
+              <section className="registre" key={date.toISOString()}>
+                <h2>{libelleJour(date)}</h2>
+                <ol>
+                  {items.map((h) => {
+                    const [texte, etat, ton] = ACTIONS[h.action] ?? [h.action, '', ''];
+                    return (
+                      <li key={h.id}>
+                        <time dateTime={h.date_action}>
+                          {new Date(h.date_action).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                        </time>
+                        <div>
+                          <p>
+                            <strong>{nomComplet(h.acteur) || 'Système'}</strong> {texte} n° {h.demande_id}{' '}
+                            <span className="secondaire">{TYPE_LABELS[h.demande_type] ?? h.demande_type}</span>
+                          </p>
+                          {h.commentaire && <p className="registre-note">{h.commentaire}</p>}
                         </div>
-                        {h.commentaire && <p className="tl-note">« {h.commentaire} »</p>}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
-            </section>
-          ))
-        )}
-      </div>
+                        {etat && <span className={`statut ${ton}`}>{etat}</span>}
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }

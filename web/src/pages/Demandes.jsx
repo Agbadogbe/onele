@@ -1,39 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { useRealtimeEvent } from '../context/RealtimeContext';
 import { useToast } from '../components/Toast';
 import Modal from '../components/Modal';
 import StatusBadge from '../components/StatusBadge';
 import TypeChip from '../components/TypeChip';
-import Avatar from '../components/Avatar';
+import Erreur from '../components/Erreur';
+import Jour from '../components/Jour';
 import EmptyState from '../components/EmptyState';
 import TableSkeleton from '../components/Skeleton';
-import { IconCheck, IconX } from '../components/Icons';
-import { capitaliser, formatDate } from '../format';
+import { detailDemande, formatPeriode, nomComplet, pluriel } from '../format';
 
 const TABS = [
   { key: 'toutes', label: 'Toutes' },
   { key: 'en_attente', label: 'En attente' },
-  { key: 'conge', label: 'Congé' },
-  { key: 'permission', label: 'Permission' },
+  { key: 'conge', label: 'Congés' },
+  { key: 'permission', label: 'Permissions' },
   { key: 'materiel', label: 'Matériel' },
 ];
 
 const TYPE_LABELS = { conge: 'Congé', permission: 'Permission', materiel: 'Matériel' };
-
-/** L'API renvoie « 14:00:00 » ; on n'affiche que les heures et minutes. */
-function heure(valeur) {
-  return valeur ? valeur.slice(0, 5) : '';
-}
-
-function detailLabel(demande) {
-  const d = demande.detail;
-  if (!d) return '—';
-  if (demande.type === 'conge') return `${capitaliser(d.type_conge)} · ${d.nombre_jours} j`;
-  if (demande.type === 'permission') return `${heure(d.heure_debut)} – ${heure(d.heure_fin)} · ${d.motif}`;
-  if (demande.type === 'materiel') return `${d.materiel?.nom} ×${d.quantite}`;
-  return '—';
-}
 
 /** Une demande poussée en direct n'est insérée que si l'onglet courant la montre. */
 function correspondAuFiltre(demande, tab) {
@@ -42,14 +29,15 @@ function correspondAuFiltre(demande, tab) {
   return demande.type === tab;
 }
 
-function periode(demande) {
-  if (demande.date_debut === demande.date_fin) return formatDate(demande.date_debut);
-  return `${formatDate(demande.date_debut)} → ${formatDate(demande.date_fin)}`;
-}
-
 export default function Demandes() {
+  // Le filtre vit dans l'adresse : un lien du tableau de bord ouvre la bonne liste.
+  const [recherche, setRecherche] = useSearchParams();
+  const filtre = recherche.get('filtre');
+  const tab = TABS.some((t) => t.key === filtre) ? filtre : 'toutes';
+
   const [demandes, setDemandes] = useState([]);
-  const [tab, setTab] = useState('toutes');
+  const [erreur, setErreur] = useState(false);
+  const [echec, setEchec] = useState(null);
   const [loading, setLoading] = useState(true);
   const [decision, setDecision] = useState(null); // { demande, statut }
   const [commentaire, setCommentaire] = useState('');
@@ -85,41 +73,55 @@ export default function Demandes() {
 
   // Verdict rendu ici ou par un autre poste RH : la ligne se met à jour en place,
   // ou quitte la liste si l'onglet ne montre que les demandes en attente.
-  useRealtimeEvent('demande.traitee', ({ demande }) => {
+  function remplacer(demande) {
     setDemandes((liste) => {
       if (!liste.some((d) => d.id === demande.id)) return liste;
       if (!correspondAuFiltre(demande, tab)) return liste.filter((d) => d.id !== demande.id);
       return liste.map((d) => (d.id === demande.id ? demande : d));
     });
     signaler(demande.id);
-  });
-
-  function load() {
-    setLoading(true);
-    const params = tab === 'toutes' ? {} : ['en_attente'].includes(tab) ? { statut: tab } : { type: tab };
-    api.demandes(params).then(setDemandes).catch(() => {}).finally(() => setLoading(false));
   }
 
-  useEffect(load, [tab]);
+  useRealtimeEvent('demande.traitee', ({ demande }) => remplacer(demande));
+
+  const [essai, setEssai] = useState(0);
+
+  useEffect(() => {
+    // Une réponse arrivée après un changement de filtre ne doit pas écraser la bonne.
+    let perimee = false;
+    setLoading(true);
+    setErreur(false);
+    const params = tab === 'toutes' ? {} : tab === 'en_attente' ? { statut: tab } : { type: tab };
+    api.demandes(params)
+      .then((liste) => !perimee && setDemandes(liste))
+      .catch(() => !perimee && setErreur(true))
+      .finally(() => !perimee && setLoading(false));
+    return () => {
+      perimee = true;
+    };
+  }, [tab, essai]);
 
   function openDecision(demande, statut) {
     setCommentaire('');
+    setEchec(null);
     setDecision({ demande, statut });
   }
 
   async function confirmDecision() {
     setSubmitting(true);
+    setEchec(null);
     try {
-      await api.updateDemandeStatut(decision.demande.id, {
+      const traitee = await api.updateDemandeStatut(decision.demande.id, {
         statut: decision.statut,
         commentaire: commentaire || undefined,
       });
-      notify(decision.statut === 'validee' ? 'Demande validée.' : 'Demande refusée.');
+      notify(decision.statut === 'validee' ? 'Demande validée' : 'Demande refusée');
       setDecision(null);
-      // Pas de rechargement : l'évènement `demande.traitee` met la ligne à jour,
-      // ici comme sur le mobile de l'employé.
+      // La réponse suffit à mettre la ligne à jour, même si le temps réel est
+      // coupé ; l'évènement `demande.traitee` préviendra les autres postes.
+      remplacer(traitee);
     } catch (err) {
-      notify(err.message, 'error');
+      setEchec(err.message);
     } finally {
       setSubmitting(false);
     }
@@ -130,42 +132,44 @@ export default function Demandes() {
 
   return (
     <div className="page">
-      <div className="page-head">
+      <header className="page-tete">
         <div>
           <h1>Demandes</h1>
-          <p className="page-sub">Congés, permissions et matériel soumis par les employés.</p>
+          <p>
+            {loading || erreur || enAttente === 0
+              ? 'Congés, permissions et matériel demandés par les employés'
+              : `${pluriel(enAttente, 'demande')} en attente de décision`}
+          </p>
         </div>
-        {!loading && enAttente > 0 && (
-          <span className="badge pending" style={{ fontSize: '.8rem', padding: '6px 14px 6px 11px' }}>
-            {enAttente} en attente de décision
-          </span>
-        )}
-      </div>
+      </header>
 
-      <div className="tabs">
+      <div className="filtres" role="group" aria-label="Filtrer les demandes">
         {TABS.map((t) => (
           <button
+            type="button"
             key={t.key}
-            className={`tab ${tab === t.key ? 'active' : ''}`}
-            onClick={() => setTab(t.key)}
+            aria-pressed={tab === t.key}
+            onClick={() => setRecherche(t.key === 'toutes' ? {} : { filtre: t.key }, { replace: true })}
           >
             {t.label}
-            {tab === t.key && !loading && <span className="n">{demandes.length}</span>}
+            {tab === t.key && !loading && !erreur && <span>{demandes.length}</span>}
           </button>
         ))}
       </div>
 
-      <div className="card">
-        {loading ? (
-          <TableSkeleton rows={5} />
-        ) : demandes.length === 0 ? (
-          <EmptyState
-            titre="Aucune demande ici"
-            texte="Changez de filtre ou attendez qu’un employé dépose une demande depuis l’application mobile."
-          />
-        ) : (
-          <div className="table-wrap">
-            <table className="data">
+      {erreur ? (
+        <Erreur onReessayer={() => setEssai((n) => n + 1)}>Les demandes n’ont pas pu être chargées.</Erreur>
+      ) : (
+        <div className="bloc tableau">
+          {loading ? (
+            <TableSkeleton rows={8} />
+          ) : demandes.length === 0 ? (
+            <EmptyState
+              titre="Aucune demande ici"
+              texte="Changez de filtre, ou attendez qu’un employé en dépose une depuis l’application mobile."
+            />
+          ) : (
+            <table>
               <thead>
                 <tr>
                   <th>Employé</th>
@@ -173,55 +177,51 @@ export default function Demandes() {
                   <th>Période</th>
                   <th>Détail</th>
                   <th>Statut</th>
-                  <th className="right">Actions</th>
+                  <th className="fin">Décision</th>
                 </tr>
               </thead>
               <tbody>
-                {demandes.map((d, i) => (
-                  <tr
-                    key={d.id}
-                    data-statut={d.statut}
-                    className={recentes.has(d.id) ? 'flash' : undefined}
-                    style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}
-                  >
+                {demandes.map((d) => (
+                  <tr key={d.id} className={recentes.has(d.id) ? 'recente' : undefined}>
                     <td>
-                      <div className="who-cell">
-                        <Avatar prenom={d.utilisateur?.prenom} nom={d.utilisateur?.nom} />
-                        <span className="who-txt">
-                          <strong>{d.utilisateur?.prenom} {d.utilisateur?.nom}</strong>
-                          <span>#{d.id}</span>
-                        </span>
-                      </div>
+                      <strong>{nomComplet(d.utilisateur)}</strong>
+                      <small>n° {d.id}</small>
                     </td>
                     <td data-label="Type"><TypeChip type={d.type} /></td>
-                    <td data-label="Période" className="muted nowrap nums">{periode(d)}</td>
-                    <td data-label="Détail" className="detail-cell">{detailLabel(d)}</td>
+                    <td data-label="Période" className="insecable">{formatPeriode(d.date_debut, d.date_fin)}</td>
+                    <td data-label="Détail" className="detail">{detailDemande(d)}</td>
                     <td data-label="Statut"><StatusBadge statut={d.statut} /></td>
-                    <td className="right">
+                    <td className="fin">
                       {d.statut === 'en_attente' ? (
-                        <div className="row-actions">
-                          <button className="btn sm ok" onClick={() => openDecision(d, 'validee')}>
-                            <IconCheck size={13} />
+                        <div className="actions">
+                          <button
+                            type="button"
+                            className="btn sm"
+                            aria-label={`Valider la demande n° ${d.id} de ${nomComplet(d.utilisateur)}`}
+                            onClick={() => openDecision(d, 'validee')}
+                          >
                             Valider
                           </button>
-                          <button className="btn sm danger" onClick={() => openDecision(d, 'refusee')}>
-                            <IconX size={13} />
+                          <button
+                            type="button"
+                            className="btn sm discret"
+                            aria-label={`Refuser la demande n° ${d.id} de ${nomComplet(d.utilisateur)}`}
+                            onClick={() => openDecision(d, 'refusee')}
+                          >
                             Refuser
                           </button>
                         </div>
                       ) : (
-                        <span className="muted" style={{ fontSize: '.8rem' }}>
-                          {d.validateur ? `par ${d.validateur.prenom} ${d.validateur.nom}` : '—'}
-                        </span>
+                        d.validateur && <span className="secondaire">par {nomComplet(d.validateur)}</span>
                       )}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
 
       {decision && (
         <Modal
@@ -229,48 +229,37 @@ export default function Demandes() {
           onClose={() => setDecision(null)}
           footer={
             <>
-              <button className="btn ghost" onClick={() => setDecision(null)}>Annuler</button>
+              <button type="button" className="btn" onClick={() => setDecision(null)}>Annuler</button>
               <button
-                className={`btn ${valide ? 'ok' : 'danger'}`}
+                type="button"
+                className={`btn ${valide ? 'primaire' : 'danger'}`}
                 onClick={confirmDecision}
                 disabled={submitting}
               >
-                {submitting && <span className="spinner" />}
-                {submitting ? 'Envoi…' : valide ? 'Valider la demande' : 'Refuser la demande'}
+                {submitting ? 'Envoi…' : valide ? 'Valider' : 'Refuser'}
               </button>
             </>
           }
         >
-          <div className="recap">
-            <Avatar
-              prenom={decision.demande.utilisateur?.prenom}
-              nom={decision.demande.utilisateur?.nom}
-              size="lg"
-            />
-            <span className="txt">
-              <strong>{decision.demande.utilisateur?.prenom} {decision.demande.utilisateur?.nom}</strong>
+          {echec && <Erreur>{echec}</Erreur>}
+
+          <div className="resume">
+            <Jour iso={decision.demande.date_debut} />
+            <div>
+              <strong>{nomComplet(decision.demande.utilisateur)}</strong>
               <span>
-                {TYPE_LABELS[decision.demande.type] ?? decision.demande.type} · {periode(decision.demande)}
+                {TYPE_LABELS[decision.demande.type] ?? decision.demande.type},{' '}
+                {formatPeriode(decision.demande.date_debut, decision.demande.date_fin)}
               </span>
-            </span>
+              <span>{detailDemande(decision.demande)}</span>
+            </div>
           </div>
 
-          <p className="muted" style={{ fontSize: '.86rem', marginBottom: 16 }}>
-            {valide
-              ? 'L’employé sera notifié de la validation.'
-              : 'L’employé sera notifié du refus. Un motif l’aidera à comprendre la décision.'}
-          </p>
-
-          <div className="field" style={{ marginBottom: 0 }}>
-            <label htmlFor="commentaire">Commentaire (optionnel)</label>
-            <textarea
-              id="commentaire"
-              rows={3}
-              placeholder={valide ? 'Accord donné, bonne organisation !' : 'Période trop chargée, merci de reporter…'}
-              value={commentaire}
-              onChange={(e) => setCommentaire(e.target.value)}
-            />
-          </div>
+          <label className="champ">
+            <span>{valide ? 'Commentaire' : 'Motif du refus'} <small>facultatif</small></span>
+            <textarea rows={3} value={commentaire} onChange={(e) => setCommentaire(e.target.value)} />
+            <small>L’employé le lira dans la notification.</small>
+          </label>
         </Modal>
       )}
     </div>

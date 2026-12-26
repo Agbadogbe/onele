@@ -1,14 +1,40 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { IconAlert, IconCheck } from '../components/Icons';
+import { ajouterJours, aujourdhui, capitaliser, ecartJours, lundi } from '../format';
+import Erreur from '../components/Erreur';
 import Mark from '../components/Mark';
 
-const ARGUMENTS = [
-  'Validez congés, permissions et matériel au même endroit',
-  'Chaque décision est tracée et notifiée à l’employé',
-  'Vos équipes suivent leurs demandes depuis le mobile',
-];
+const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+
+/** La page du mois en cours, comme un calendrier mural. */
+function CalendrierMural() {
+  const jourJ = aujourdhui();
+  const premier = new Date(jourJ.getFullYear(), jourJ.getMonth(), 1);
+  const dernier = new Date(jourJ.getFullYear(), jourJ.getMonth() + 1, 0);
+  const depart = lundi(premier);
+  const cases = Math.ceil((ecartJours(depart, dernier) + 1) / 7) * 7;
+
+  return (
+    <aside className="mural" aria-hidden="true">
+      <p className="mural-mois">
+        {capitaliser(premier.toLocaleDateString('fr-FR', { month: 'long' }))} <span>{premier.getFullYear()}</span>
+      </p>
+      <div className="mural-jours">{JOURS.map((j) => <span key={j}>{j}</span>)}</div>
+      <div className="mural-grille">
+        {Array.from({ length: cases }, (_, i) => {
+          const date = ajouterJours(depart, i);
+          const classes = [
+            i % 7 > 4 && 'repos',
+            date.getMonth() !== premier.getMonth() && 'hors',
+            ecartJours(jourJ, date) === 0 && 'jour-j',
+          ].filter(Boolean).join(' ');
+          return <span key={i} className={classes}><b>{date.getDate()}</b></span>;
+        })}
+      </div>
+    </aside>
+  );
+}
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -33,89 +59,57 @@ export default function Login() {
   }
 
   return (
-    <div className="login">
-      <aside className="login-aside aurora">
-        <div className="login-mark">
-          <Mark size={38} />
+    <div className="connexion">
+      <main>
+        <div className="marque">
+          <Mark size={22} />
           Onélé
         </div>
 
-        <div>
-          <h1>
-            Les démarches RH, <em>sans la paperasse.</em>
-          </h1>
-          <p className="lede">
-            L’espace d’administration qui centralise les demandes de congés,
-            de permissions et de matériel de toute votre organisation.
+        <form onSubmit={handleSubmit}>
+          <h1>Connexion à l’administration</h1>
+          <p className="secondaire">
+            Pour traiter les demandes de congés, de permissions et de matériel.
           </p>
-          <ul className="login-points">
-            {ARGUMENTS.map((texte) => (
-              <li key={texte}>
-                <span className="tick">
-                  <IconCheck size={13} />
-                </span>
-                {texte}
-              </li>
-            ))}
-          </ul>
-        </div>
 
-        <div className="login-foot">Réservé aux profils RH &amp; administrateurs</div>
-      </aside>
+          {error && <Erreur>{error}</Erreur>}
 
-      <main className="login-main">
-        <form className="login-form" onSubmit={handleSubmit}>
-          <div className="login-mark-sm">
-            <Mark size={32} />
-            Onélé
-          </div>
-
-          <h2>Connexion</h2>
-          <p className="sub">Accédez à votre espace d’administration.</p>
-
-          {error && (
-            <div className="error-msg">
-              <IconAlert size={16} />
-              {error}
-            </div>
-          )}
-
-          <div className="field">
-            <label htmlFor="email">Email</label>
+          <label className="champ">
+            <span>Email</span>
             <input
-              id="email"
               type="email"
               required
-              placeholder="vous@entreprise.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="username"
             />
-          </div>
+          </label>
 
-          <div className="field">
-            <label htmlFor="password">Mot de passe</label>
+          <label className="champ">
+            <span>Mot de passe</span>
             <input
-              id="password"
               type="password"
               required
-              placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete="current-password"
             />
-          </div>
+          </label>
 
-          <button className="btn block lg" type="submit" disabled={submitting} style={{ marginTop: 8 }}>
-            {submitting && <span className="spinner" />}
+          <button className="btn primaire lg" type="submit" disabled={submitting}>
             {submitting ? 'Connexion…' : 'Se connecter'}
           </button>
 
-          <div className="login-hint">
-            Compte de démonstration — <b>admin@onele.test</b> / <b>password</b>
-          </div>
+          <p className="connexion-demo">
+            Compte de démonstration : admin@onele.test, mot de passe « password »
+          </p>
         </form>
+
+        <p className="connexion-pied">
+          Réservé aux RH et aux administrateurs. Les employés se connectent depuis l’application mobile.
+        </p>
       </main>
+      <CalendrierMural />
     </div>
   );
 }

@@ -4,8 +4,8 @@ const LABELS = { conge: 'Congé', permission: 'Permission', materiel: 'Matériel
 
 export default function TypeChip({ type }) {
   return (
-    <span className={`type-chip ${type}`}>
-      <TypeIcon type={type} size={13} />
+    <span className="type">
+      <TypeIcon type={type} />
       {LABELS[type] ?? type}
     </span>
   );

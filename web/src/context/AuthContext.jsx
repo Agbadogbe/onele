@@ -14,7 +14,9 @@ export function AuthProvider({ children }) {
     }
     api.me()
       .then(setUser)
-      .catch(() => clearToken())
+      // Un refus (401) a déjà effacé le jeton dans `api.js`. Une coupure ou un
+      // rechargement en plein vol ne doit pas déconnecter pour autant.
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 

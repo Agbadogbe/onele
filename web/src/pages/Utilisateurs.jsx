@@ -3,9 +3,12 @@ import { api } from '../api';
 import { useToast } from '../components/Toast';
 import Modal from '../components/Modal';
 import Avatar from '../components/Avatar';
+import Confirmation from '../components/Confirmation';
+import Erreur from '../components/Erreur';
 import EmptyState from '../components/EmptyState';
 import TableSkeleton from '../components/Skeleton';
-import { IconAlert, IconPlus, IconShield, IconUsers } from '../components/Icons';
+import { IconPlus } from '../components/Icons';
+import { nomComplet, pluriel } from '../format';
 
 const EMPTY_FORM = { nom: '', prenom: '', email: '', telephone: '', role: 'employe', password: '' };
 const ROLES = { admin: 'Administrateur', rh: 'RH', employe: 'Employé' };
@@ -17,10 +20,12 @@ export default function Utilisateurs() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [erreur, setErreur] = useState(false);
+  const [aConfirmer, setAConfirmer] = useState(null);
   const notify = useToast();
 
   function load() {
-    api.utilisateurs().then(setUsers).catch(() => {}).finally(() => setLoading(false));
+    api.utilisateurs().then(setUsers).then(() => setErreur(false)).catch(() => setErreur(true)).finally(() => setLoading(false));
   }
 
   useEffect(load, []);
@@ -44,12 +49,12 @@ export default function Utilisateurs() {
     try {
       if (editing === 'new') {
         await api.createUtilisateur(form);
-        notify('Utilisateur créé.');
+        notify('Utilisateur créé');
       } else {
         const payload = { ...form };
         if (!payload.password) delete payload.password;
         await api.updateUtilisateur(editing.id, payload);
-        notify('Utilisateur mis à jour.');
+        notify('Utilisateur mis à jour');
       }
       setEditing(null);
       load();
@@ -61,10 +66,9 @@ export default function Utilisateurs() {
   }
 
   async function handleDeactivate(user) {
-    if (!confirm(`Désactiver le compte de ${user.prenom} ${user.nom} ?`)) return;
     try {
       await api.deactivateUtilisateur(user.id);
-      notify('Utilisateur désactivé.');
+      notify('Utilisateur désactivé');
       load();
     } catch (err) {
       notify(err.message, 'error');
@@ -75,72 +79,61 @@ export default function Utilisateurs() {
 
   return (
     <div className="page">
-      <div className="page-head">
+      <header className="page-tete">
         <div>
           <h1>Utilisateurs</h1>
-          <p className="page-sub">Comptes employés et administrateurs.</p>
+          <p>
+            {loading || erreur
+              ? 'Comptes des employés, des RH et des administrateurs'
+              : `${pluriel(users.length, 'compte')}, dont ${pluriel(actifs, 'actif')}`}
+          </p>
         </div>
-        <button className="btn" onClick={openNew}>
-          <IconPlus size={15} />
-          Nouvel utilisateur
-        </button>
-      </div>
+        <div className="page-actions">
+          <button type="button" className="btn primaire" onClick={openNew}><IconPlus />Nouvel utilisateur</button>
+        </div>
+      </header>
 
-      {!loading && users.length > 0 && (
-        <p className="eyebrow" style={{ marginBottom: 14 }}>
-          {users.length} compte{users.length > 1 ? 's' : ''} · {actifs} actif{actifs > 1 ? 's' : ''}
-        </p>
-      )}
-
-      <div className="card">
-        {loading ? (
-          <TableSkeleton rows={4} />
-        ) : users.length === 0 ? (
-          <EmptyState
-            titre="Aucun utilisateur"
-            texte="Créez le premier compte pour permettre à vos équipes de déposer des demandes."
-            icon={<IconUsers size={22} />}
-            action={<button className="btn" onClick={openNew}><IconPlus size={15} />Nouvel utilisateur</button>}
-          />
-        ) : (
-          <div className="table-wrap">
-            <table className="data">
+      {erreur ? (
+        <Erreur onReessayer={load}>Les comptes n’ont pas pu être chargés.</Erreur>
+      ) : (
+        <div className="bloc tableau">
+          {loading ? (
+            <TableSkeleton rows={7} />
+          ) : users.length === 0 ? (
+            <EmptyState titre="Aucun utilisateur" texte="Créez un premier compte pour qu’un employé puisse déposer ses demandes." />
+          ) : (
+            <table>
               <thead>
                 <tr>
                   <th>Nom</th>
-                  <th>Contact</th>
+                  <th>Téléphone</th>
                   <th>Rôle</th>
                   <th>Statut</th>
-                  <th className="right">Actions</th>
+                  <th className="fin">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {users.map((u, i) => (
-                  <tr key={u.id} style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}>
+                {users.map((u) => (
+                  <tr key={u.id}>
                     <td>
-                      <div className="who-cell">
+                      <div className="personne">
                         <Avatar prenom={u.prenom} nom={u.nom} />
-                        <span className="who-txt">
-                          <strong>{u.prenom} {u.nom}</strong>
-                          <span>{u.email}</span>
+                        <span>
+                          <strong>{nomComplet(u)}</strong>
+                          <small>{u.email}</small>
                         </span>
                       </div>
                     </td>
-                    <td data-label="Téléphone" className="muted nowrap">{u.telephone || '—'}</td>
-                    <td data-label="Rôle">
-                      <span className={`role-chip ${u.role === 'admin' ? 'admin' : ''}`}>
-                        {u.role === 'admin' && <IconShield size={11} />}
-                        {ROLES[u.role] ?? u.role}
-                      </span>
-                    </td>
+                    <td data-label="Téléphone" className="insecable">{u.telephone || <span className="secondaire">Non renseigné</span>}</td>
+                    <td data-label="Rôle">{ROLES[u.role] ?? u.role}</td>
                     <td data-label="Statut">
-                      <span className={`badge ${u.actif ? 'ok' : 'no'}`}>{u.actif ? 'Actif' : 'Désactivé'}</span>
+                      <span className={`statut ${u.actif ? 'ok' : ''}`}>{u.actif ? 'Actif' : 'Désactivé'}</span>
                     </td>
-                    <td className="right">
-                      <div className="row-actions">
-                        <button className="btn sm ghost" onClick={() => openEdit(u)}>Modifier</button>
+                    <td className="fin">
+                      <div className="actions">
+                        <button type="button" className="btn sm" aria-label={`Modifier le compte de ${nomComplet(u)}`} onClick={() => openEdit(u)}>Modifier</button>
                         {u.actif && (
-                          <button className="btn sm danger" onClick={() => handleDeactivate(u)}>Désactiver</button>
+                          <button type="button" className="btn sm discret" aria-label={`Désactiver le compte de ${nomComplet(u)}`} onClick={() => setAConfirmer(u)}>Désactiver</button>
                         )}
                       </div>
                     </td>
@@ -148,72 +141,73 @@ export default function Utilisateurs() {
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
+
+      {aConfirmer && (
+        <Confirmation
+          titre={`Désactiver le compte de ${nomComplet(aConfirmer)}`}
+          texte="Cette personne ne pourra plus se connecter. Ses demandes restent dans l’historique."
+          action="Désactiver"
+          onConfirmer={() => handleDeactivate(aConfirmer)}
+          onClose={() => setAConfirmer(null)}
+        />
+      )}
 
       {editing && (
         <Modal
-          title={editing === 'new' ? 'Nouvel utilisateur' : `Modifier ${editing.prenom} ${editing.nom}`}
+          title={editing === 'new' ? 'Nouvel utilisateur' : `Modifier le compte de ${nomComplet(editing)}`}
           onClose={() => setEditing(null)}
           footer={
             <>
-              <button type="button" className="btn ghost" onClick={() => setEditing(null)}>Annuler</button>
-              <button type="submit" form="user-form" className="btn" disabled={submitting}>
-                {submitting && <span className="spinner" />}
+              <button type="button" className="btn" onClick={() => setEditing(null)}>Annuler</button>
+              <button type="submit" form="user-form" className="btn primaire" disabled={submitting}>
                 {submitting ? 'Enregistrement…' : 'Enregistrer'}
               </button>
             </>
           }
         >
           <form id="user-form" onSubmit={handleSubmit}>
-            {error && (
-              <div className="error-msg">
-                <IconAlert size={16} />
-                {error}
-              </div>
-            )}
+            {error && <Erreur>{error}</Erreur>}
 
-            <div className="field-row">
-              <div className="field">
-                <label>Prénom</label>
+            <div className="champs">
+              <label className="champ">
+                <span>Prénom</span>
                 <input required value={form.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} />
-              </div>
-              <div className="field">
-                <label>Nom</label>
+              </label>
+              <label className="champ">
+                <span>Nom</span>
                 <input required value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} />
-              </div>
+              </label>
             </div>
-
-            <div className="field">
-              <label>Email</label>
-              <input type="email" required placeholder="prenom.nom@entreprise.com" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-            </div>
-
-            <div className="field">
-              <label>Téléphone</label>
-              <input placeholder="Optionnel" value={form.telephone ?? ''} onChange={(e) => setForm({ ...form, telephone: e.target.value })} />
-            </div>
-
-            <div className="field">
-              <label>Rôle</label>
+            <label className="champ">
+              <span>Email</span>
+              <input type="email" required autoComplete="off" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </label>
+            <label className="champ">
+              <span>Téléphone <small>facultatif</small></span>
+              <input type="tel" value={form.telephone ?? ''} onChange={(e) => setForm({ ...form, telephone: e.target.value })} />
+            </label>
+            <label className="champ">
+              <span>Rôle</span>
               <select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                <option value="employe">Employé — dépose ses demandes</option>
-                <option value="rh">RH — traite les demandes</option>
-                <option value="admin">Administrateur — accès complet</option>
+                <option value="employe">Employé : dépose ses demandes</option>
+                <option value="rh">RH : traite les demandes</option>
+                <option value="admin">Administrateur : accès complet</option>
               </select>
-            </div>
-
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label>{editing === 'new' ? 'Mot de passe' : 'Nouveau mot de passe'}</label>
+            </label>
+            <label className="champ">
+              <span>{editing === 'new' ? 'Mot de passe' : 'Nouveau mot de passe'}</span>
               <input
                 type="password"
+                autoComplete="new-password"
                 required={editing === 'new'}
-                placeholder={editing === 'new' ? '8 caractères minimum' : 'Laisser vide pour ne pas changer'}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
               />
-            </div>
+              <small>{editing === 'new' ? '8 caractères au minimum' : 'Laissez vide pour garder l’actuel'}</small>
+            </label>
           </form>
         </Modal>
       )}

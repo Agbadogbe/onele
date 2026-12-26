@@ -1,42 +1,53 @@
-import { useEffect } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { IconX } from './Icons';
 
+/**
+ * Fenêtre modale sur l'élément natif `dialog` : le navigateur retient le focus
+ * à l'intérieur, gère Échap et rend le focus au bouton d'origine à la fermeture.
+ */
 export default function Modal({ title, onClose, children, footer }) {
-  useEffect(() => {
-    function onKey(e) {
-      if (e.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', onKey);
-    const scrollBloque = document.body.style.overflow;
+  const dialogue = useRef(null);
+  const idTitre = useId();
+
+  // `useLayoutEffect` : son nettoyage passe avant le retrait du dialogue de la
+  // page. Fermé après coup, il ne pourrait plus rendre le focus.
+  useLayoutEffect(() => {
+    const element = dialogue.current;
+    if (!element.open) element.showModal();
+    const defilement = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = scrollBloque;
+      document.body.style.overflow = defilement;
+      element.close();
     };
-  }, [onClose]);
+  }, []);
 
-  // Rendu hors de l'arbre des pages : leur animation d'entrée anime `transform`,
-  // ce qui ferait de la page le bloc conteneur du `position:fixed` de la modale.
   return createPortal(
-    <div className="modal-backdrop" onClick={onClose} role="presentation">
-      <div
-        className="modal"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
+    <dialog
+      ref={dialogue}
+      className="modal"
+      aria-labelledby={idTitre}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onMouseDown={(e) => {
+        // Le fond appartient au dialogue : seul un clic hors du cadre l'atteint.
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="modal-cadre">
         <div className="modal-head">
-          <h2>{title}</h2>
-          <button className="modal-close" onClick={onClose} aria-label="Fermer">
-            <IconX size={17} />
+          <h2 id={idTitre}>{title}</h2>
+          <button type="button" className="btn-icone" onClick={onClose} aria-label="Fermer">
+            <IconX />
           </button>
         </div>
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-actions">{footer}</div>}
       </div>
-    </div>,
+    </dialog>,
     document.body,
   );
 }

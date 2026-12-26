@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { useRealtime, useRealtimeEvent } from '../context/RealtimeContext';
+import { nomComplet } from '../format';
 import { useToast } from './Toast';
 import Avatar from './Avatar';
 import Mark from './Mark';
@@ -32,7 +33,7 @@ export default function Layout() {
   const [enAttente, setEnAttente] = useState(null);
   const notify = useToast();
 
-  // Le compteur du rail est chargé une fois puis entretenu par les diffusions :
+  // Le compteur du menu est chargé une fois puis entretenu par les diffusions :
   // il reste juste quelle que soit la page ouverte.
   useEffect(() => {
     api
@@ -43,8 +44,7 @@ export default function Layout() {
 
   useRealtimeEvent('demande.deposee', ({ demande }) => {
     setEnAttente((n) => (n ?? 0) + 1);
-    const qui = `${demande.utilisateur?.prenom ?? ''} ${demande.utilisateur?.nom ?? ''}`.trim();
-    notify(`Nouvelle demande de ${TYPES[demande.type] ?? demande.type} — ${qui}`);
+    notify(`Nouvelle demande de ${TYPES[demande.type] ?? demande.type} : ${nomComplet(demande.utilisateur)}`);
   });
 
   useRealtimeEvent('demande.traitee', () => {
@@ -52,53 +52,54 @@ export default function Layout() {
   });
 
   return (
-    <div className="shell">
-      <aside className="rail">
-        <div className="rail-brand">
-          <Mark size={34} />
-          <span className="name">
-            Onélé
-            <small>Administration</small>
-          </span>
+    <div className="coquille">
+      <aside className="menu">
+        <div className="marque">
+          <Mark size={22} />
+          Onélé
         </div>
 
-        <span className={`live ${connecte ? 'on' : 'off'}`} title={
-          connecte
-            ? 'Connecté au serveur temps réel : les demandes arrivent sans rechargement.'
-            : 'Temps réel indisponible — pensez à lancer « php artisan reverb:start ».'
-        }>
-          <i />
-          <span className="txt">{connecte ? 'En direct' : 'Hors ligne'}</span>
-        </span>
+        <nav aria-label="Navigation principale">
+          <ul>
+            {LINKS.map(({ to, label, icon: Icon, end }) => (
+              <li key={to}>
+                <NavLink to={to} end={end}>
+                  <Icon />
+                  {label}
+                  {to === '/demandes' && enAttente > 0 && (
+                    <span className="menu-compte" aria-label={`${enAttente} en attente`}>{enAttente}</span>
+                  )}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
 
-        <ul className="nav">
-          {LINKS.map(({ to, label, icon: Icon, end }) => (
-            <li key={to}>
-              <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'active' : '')}>
-                <Icon size={17} />
-                {label}
-                {to === '/demandes' && enAttente > 0 && <span className="nav-count">{enAttente}</span>}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-
-        <div className="rail-foot">
-          <div className="rail-user">
-            <Avatar prenom={user?.prenom} nom={user?.nom} size="sm" />
-            <span className="who">
-              <strong>{user?.prenom} {user?.nom}</strong>
+        <div className="menu-pied">
+          <span
+            className={`liaison ${connecte ? 'on' : ''}`}
+            title={
+              connecte
+                ? 'Connecté au serveur temps réel : les demandes arrivent sans rechargement.'
+                : 'Temps réel indisponible : lancez « php artisan reverb:start ».'
+            }
+          >
+            {connecte ? 'En direct' : 'Hors ligne'}
+          </span>
+          <div className="menu-compte-actif">
+            <Avatar prenom={user?.prenom} nom={user?.nom} />
+            <span className="qui">
+              <strong>{nomComplet(user)}</strong>
               <span>{ROLES[user?.role] ?? user?.role}</span>
             </span>
+            <button type="button" className="btn-icone" onClick={logout} title="Se déconnecter" aria-label="Se déconnecter">
+              <IconLogout />
+            </button>
           </div>
-          <button className="rail-logout" onClick={logout} title="Se déconnecter">
-            <IconLogout size={15} />
-            <span className="txt">Se déconnecter</span>
-          </button>
         </div>
       </aside>
 
-      <main className="content">
+      <main className="contenu">
         <Outlet />
       </main>
     </div>

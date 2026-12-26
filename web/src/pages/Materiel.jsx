@@ -2,16 +2,19 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useToast } from '../components/Toast';
 import Modal from '../components/Modal';
+import Confirmation from '../components/Confirmation';
+import Erreur from '../components/Erreur';
 import EmptyState from '../components/EmptyState';
 import TableSkeleton from '../components/Skeleton';
-import { IconAlert, IconBox, IconPlus } from '../components/Icons';
+import { IconPlus } from '../components/Icons';
+import { pluriel } from '../format';
 
 const EMPTY_FORM = { nom: '', categorie: '', description: '', quantite_disponible: 0 };
 
-/** Seuil bas arbitraire : en dessous de 3 unités, on signale le stock. */
+/** Seuil bas arbitraire : à 3 unités ou moins, on signale le stock. */
 function niveauStock(quantite) {
-  if (quantite === 0) return 'out';
-  if (quantite <= 3) return 'low';
+  if (quantite === 0) return 'non';
+  if (quantite <= 3) return 'attente';
   return '';
 }
 
@@ -22,10 +25,12 @@ export default function Materiel() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [erreur, setErreur] = useState(false);
+  const [aConfirmer, setAConfirmer] = useState(null);
   const notify = useToast();
 
   function load() {
-    api.materiels().then(setItems).catch(() => {}).finally(() => setLoading(false));
+    api.materiels().then(setItems).then(() => setErreur(false)).catch(() => setErreur(true)).finally(() => setLoading(false));
   }
 
   useEffect(load, []);
@@ -50,10 +55,10 @@ export default function Materiel() {
       const payload = { ...form, quantite_disponible: Number(form.quantite_disponible) };
       if (editing === 'new') {
         await api.createMateriel(payload);
-        notify('Matériel ajouté.');
+        notify('Matériel ajouté');
       } else {
         await api.updateMateriel(editing.id, payload);
-        notify('Matériel mis à jour.');
+        notify('Matériel mis à jour');
       }
       setEditing(null);
       load();
@@ -65,86 +70,72 @@ export default function Materiel() {
   }
 
   async function handleDelete(item) {
-    if (!confirm(`Supprimer "${item.nom}" ?`)) return;
     try {
       await api.deleteMateriel(item.id);
-      notify('Matériel supprimé.');
+      notify('Matériel supprimé');
       load();
     } catch (err) {
       notify(err.message, 'error');
     }
   }
 
-  const maxStock = Math.max(1, ...items.map((m) => m.quantite_disponible));
-  const rupture = items.filter((m) => m.quantite_disponible === 0).length;
+  const epuises = items.filter((m) => m.quantite_disponible === 0).length;
 
   return (
     <div className="page">
-      <div className="page-head">
+      <header className="page-tete">
         <div>
           <h1>Matériel</h1>
-          <p className="page-sub">Inventaire disponible pour les demandes des employés.</p>
+          <p>
+            {loading || erreur ? 'Inventaire proposé aux employés' : (
+              <>{pluriel(items.length, 'référence')}{epuises > 0 && `, dont ${pluriel(epuises, 'épuisée')}`}</>
+            )}
+          </p>
         </div>
-        <button className="btn" onClick={openNew}>
-          <IconPlus size={15} />
-          Ajouter un matériel
-        </button>
-      </div>
+        <div className="page-actions">
+          <button type="button" className="btn primaire" onClick={openNew}><IconPlus />Ajouter un matériel</button>
+        </div>
+      </header>
 
-      {!loading && items.length > 0 && (
-        <p className="eyebrow" style={{ marginBottom: 14 }}>
-          {items.length} référence{items.length > 1 ? 's' : ''}
-          {rupture > 0 && ` · ${rupture} en rupture`}
-        </p>
-      )}
-
-      <div className="card">
-        {loading ? (
-          <TableSkeleton rows={4} avatar={false} />
-        ) : items.length === 0 ? (
-          <EmptyState
-            titre="Inventaire vide"
-            texte="Ajoutez du matériel pour que les employés puissent en faire la demande."
-            icon={<IconBox size={22} />}
-            action={<button className="btn" onClick={openNew}><IconPlus size={15} />Ajouter un matériel</button>}
-          />
-        ) : (
-          <div className="table-wrap">
-            <table className="data">
+      {erreur ? (
+        <Erreur onReessayer={load}>L’inventaire n’a pas pu être chargé.</Erreur>
+      ) : (
+        <div className="bloc tableau">
+          {loading ? (
+            <TableSkeleton rows={8} />
+          ) : items.length === 0 ? (
+            <EmptyState titre="Inventaire vide" texte="Ajoutez du matériel pour que les employés puissent le demander." />
+          ) : (
+            <table>
               <thead>
                 <tr>
                   <th>Matériel</th>
                   <th>Catégorie</th>
-                  <th>Stock disponible</th>
-                  <th className="right">Actions</th>
+                  <th className="nombre">En stock</th>
+                  <th>État</th>
+                  <th className="fin">Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((m, i) => {
+                {items.map((m) => {
                   const niveau = niveauStock(m.quantite_disponible);
                   return (
-                    <tr key={m.id} style={{ animationDelay: `${Math.min(i, 12) * 35}ms` }}>
+                    <tr key={m.id}>
                       <td>
-                        <strong style={{ fontWeight: 500 }}>{m.nom}</strong>
-                        {m.description && (
-                          <div className="muted" style={{ fontSize: '.79rem' }}>{m.description}</div>
-                        )}
+                        <strong>{m.nom}</strong>
+                        {m.description && <small>{m.description}</small>}
                       </td>
-                      <td data-label="Catégorie">
-                        <span className="role-chip">{m.categorie || 'Non classé'}</span>
+                      <td data-label="Catégorie">{m.categorie || <span className="secondaire">Non classé</span>}</td>
+                      <td data-label="En stock" className="nombre">{m.quantite_disponible}</td>
+                      <td data-label="État">
+                        <span className={`statut ${niveau || 'ok'}`}>
+                          {niveau === 'non' ? 'Épuisé' : niveau === 'attente' ? 'Stock bas' : 'Disponible'}
+                        </span>
                       </td>
-                      <td data-label="Stock">
-                        <div className={`stock ${niveau}`}>
-                          <span className="n">{m.quantite_disponible}</span>
-                          <span className="gauge">
-                            <i style={{ width: `${(m.quantite_disponible / maxStock) * 100}%` }} />
-                          </span>
-                        </div>
-                      </td>
-                      <td className="right">
-                        <div className="row-actions">
-                          <button className="btn sm ghost" onClick={() => openEdit(m)}>Modifier</button>
-                          <button className="btn sm danger" onClick={() => handleDelete(m)}>Supprimer</button>
+                      <td className="fin">
+                        <div className="actions">
+                          <button type="button" className="btn sm" aria-label={`Modifier ${m.nom}`} onClick={() => openEdit(m)}>Modifier</button>
+                          <button type="button" className="btn sm discret" aria-label={`Supprimer ${m.nom}`} onClick={() => setAConfirmer(m)}>Supprimer</button>
                         </div>
                       </td>
                     </tr>
@@ -152,49 +143,50 @@ export default function Materiel() {
                 })}
               </tbody>
             </table>
-          </div>
-        )}
-      </div>
+          )}
+        </div>
+      )}
+
+      {aConfirmer && (
+        <Confirmation
+          titre={`Supprimer « ${aConfirmer.nom} »`}
+          texte="Cette référence disparaîtra du catalogue proposé aux employés."
+          action="Supprimer"
+          onConfirmer={() => handleDelete(aConfirmer)}
+          onClose={() => setAConfirmer(null)}
+        />
+      )}
 
       {editing && (
         <Modal
-          title={editing === 'new' ? 'Nouveau matériel' : `Modifier ${editing.nom}`}
+          title={editing === 'new' ? 'Nouveau matériel' : `Modifier « ${editing.nom} »`}
           onClose={() => setEditing(null)}
           footer={
             <>
-              <button type="button" className="btn ghost" onClick={() => setEditing(null)}>Annuler</button>
-              <button type="submit" form="materiel-form" className="btn" disabled={submitting}>
-                {submitting && <span className="spinner" />}
+              <button type="button" className="btn" onClick={() => setEditing(null)}>Annuler</button>
+              <button type="submit" form="materiel-form" className="btn primaire" disabled={submitting}>
                 {submitting ? 'Enregistrement…' : 'Enregistrer'}
               </button>
             </>
           }
         >
           <form id="materiel-form" onSubmit={handleSubmit}>
-            {error && (
-              <div className="error-msg">
-                <IconAlert size={16} />
-                {error}
-              </div>
-            )}
+            {error && <Erreur>{error}</Erreur>}
 
-            <div className="field">
-              <label>Nom</label>
-              <input required placeholder="Ordinateur portable" value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} />
-            </div>
-
-            <div className="field">
-              <label>Catégorie</label>
-              <input placeholder="Informatique, Mobilier…" value={form.categorie ?? ''} onChange={(e) => setForm({ ...form, categorie: e.target.value })} />
-            </div>
-
-            <div className="field">
-              <label>Description</label>
-              <textarea rows={2} placeholder="Optionnel" value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-            </div>
-
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label>Quantité disponible</label>
+            <label className="champ">
+              <span>Nom</span>
+              <input required value={form.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} />
+            </label>
+            <label className="champ">
+              <span>Catégorie <small>facultatif</small></span>
+              <input value={form.categorie ?? ''} onChange={(e) => setForm({ ...form, categorie: e.target.value })} />
+            </label>
+            <label className="champ">
+              <span>Description <small>facultatif</small></span>
+              <textarea rows={2} value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            </label>
+            <label className="champ court">
+              <span>Quantité disponible</span>
               <input
                 type="number"
                 min="0"
@@ -202,8 +194,7 @@ export default function Materiel() {
                 value={form.quantite_disponible}
                 onChange={(e) => setForm({ ...form, quantite_disponible: e.target.value })}
               />
-              <span className="hint">Nombre d’unités que les employés peuvent réserver.</span>
-            </div>
+            </label>
           </form>
         </Modal>
       )}

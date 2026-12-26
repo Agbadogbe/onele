@@ -15,9 +15,9 @@ function RequireAuth({ children }) {
   const { user, loading } = useAuth();
   if (loading) {
     return (
-      <div className="boot aurora">
-        <Mark size={54} />
-        <span className="eyebrow">Chargement de votre espace…</span>
+      <div className="demarrage" role="status">
+        <Mark size={40} />
+        <span>Chargement…</span>
       </div>
     );
   }
