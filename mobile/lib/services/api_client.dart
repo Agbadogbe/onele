@@ -6,6 +6,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Adresse imposée au lancement, pour un téléphone physique :
+/// `flutter run --dart-define=ONELE_HOTE=mon-mac.local`. Le script
+/// `scripts/iphone.sh` la renseigne tout seul.
+const _hoteImpose = String.fromEnvironment('ONELE_HOTE');
+
 /// Où joindre l'API, selon d'où l'application tourne.
 ///
 /// Sur le web, on reprend l'hôte qui a servi la page : ouverte depuis un
@@ -14,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// L'émulateur Android, lui, route son propre « localhost » vers lui-même ;
 /// 10.0.2.2 est l'alias spécial qui désigne la machine hôte.
 String get hoteServeur {
+  if (_hoteImpose != '') return _hoteImpose;
   if (kIsWeb) return Uri.base.host;
   return Platform.isAndroid ? '10.0.2.2' : '127.0.0.1';
 }
