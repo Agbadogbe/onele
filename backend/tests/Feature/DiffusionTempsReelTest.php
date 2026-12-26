@@ -5,10 +5,14 @@ namespace Tests\Feature;
 use App\Events\DemandeDeposee;
 use App\Events\DemandeTraitee;
 use App\Events\NotificationRecue;
+use App\Models\Demande;
 use App\Models\User;
+use Illuminate\Broadcasting\BroadcastException;
+use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Exceptions;
 use Tests\TestCase;
 
 class DiffusionTempsReelTest extends TestCase
@@ -155,5 +159,71 @@ class DiffusionTempsReelTest extends TestCase
             'socket_id' => '1234.5678',
             'channel_name' => 'private-administration',
         ])->assertUnauthorized();
+    }
+
+    /**
+     * Le vrai pilote, pointé vers un port où personne n'écoute : ce que voit
+     * l'API quand Reverb est arrêté.
+     */
+    private function arreterLeTempsReel(): void
+    {
+        $this->activerLeVraiBroadcaster();
+        config([
+            'broadcasting.connections.reverb.options' => [
+                'host' => '127.0.0.1',
+                'port' => 1,
+                'scheme' => 'http',
+                'useTLS' => false,
+            ],
+        ]);
+        app(BroadcastManager::class)->purge('reverb');
+    }
+
+    public function test_une_demande_se_depose_meme_si_le_temps_reel_est_arrete(): void
+    {
+        Exceptions::fake();
+        $this->arreterLeTempsReel();
+        $admin = User::factory()->admin()->create();
+        $employe = User::factory()->create();
+
+        $this->actingAs($employe, 'sanctum')->postJson('/api/demandes', [
+            'type' => 'conge',
+            'date_debut' => '2026-09-01',
+            'date_fin' => '2026-09-05',
+            'type_conge' => 'annuel',
+            'nombre_jours' => 5,
+        ])->assertCreated();
+
+        $this->assertDatabaseCount('demandes', 1);
+        $this->assertDatabaseHas('notifications', ['utilisateur_id' => $admin->id]);
+
+        // La panne reste visible dans le journal, une fois par annonce perdue.
+        Exceptions::assertReportedCount(2);
+        Exceptions::assertReported(BroadcastException::class);
+    }
+
+    public function test_un_verdict_se_rend_meme_si_le_temps_reel_est_arrete(): void
+    {
+        Exceptions::fake();
+        $this->arreterLeTempsReel();
+        $admin = User::factory()->admin()->create();
+        $employe = User::factory()->create();
+        $demande = Demande::create([
+            'type' => 'conge',
+            'date_debut' => '2026-09-01',
+            'date_fin' => '2026-09-05',
+            'statut' => 'en_attente',
+            'utilisateur_id' => $employe->id,
+        ]);
+
+        $this->actingAs($admin, 'sanctum')
+            ->patchJson("/api/demandes/{$demande->id}/statut", ['statut' => 'validee'])
+            ->assertOk()
+            ->assertJsonPath('statut', 'validee');
+
+        $this->assertDatabaseHas('demandes', ['id' => $demande->id, 'statut' => 'validee']);
+        $this->assertDatabaseHas('notifications', ['utilisateur_id' => $employe->id]);
+        Exceptions::assertReportedCount(2);
+        Exceptions::assertReported(BroadcastException::class);
     }
 }

@@ -40,9 +40,13 @@ return [
                 'port' => env('REVERB_PORT', 443),
                 'scheme' => env('REVERB_SCHEME', 'https'),
                 'useTLS' => env('REVERB_SCHEME', 'https') === 'https',
+                // L'annonce part pendant la requête de l'utilisateur : un serveur
+                // temps réel muet ne doit pas le faire attendre 30 secondes.
+                // Réglé ici : la bibliothèque ignore celui de `client_options`.
+                'timeout' => 2,
             ],
             'client_options' => [
-                // Guzzle client options: https://docs.guzzlephp.org/en/stable/request-options.html
+                'connect_timeout' => 2,
             ],
         ],
 
