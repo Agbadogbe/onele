@@ -317,7 +317,7 @@ php artisan reverb:start          # le serveur WebSocket, dans un autre terminal
 L'API est alors disponible sur `http://127.0.0.1:8000/api`, et le serveur de
 diffusion sur `ws://127.0.0.1:8080`. Sans ce second processus l'application
 reste pleinement utilisable, simplement sans mise à jour instantanée : les
-interfaces l'annoncent (« Hors ligne » dans le rail du web).
+interfaces l'annoncent (« Hors ligne » dans le menu latéral du web).
 
 ### Tests
 
@@ -325,10 +325,10 @@ interfaces l'annoncent (« Hors ligne » dans le rail du web).
 php artisan test
 ```
 
-30 tests d'intégration couvrent le flux métier central (soumission, validation,
+33 tests d'intégration couvrent le flux métier central (soumission, validation,
 refus, contrôle d'accès, décrément du stock matériel, double-traitement interdit,
 rédaction des notifications de verdict), la diffusion temps réel (évènements émis
-sur les bons canaux, cloisonnement des canaux privés), les agrégats de pilotage
+sur les bons canaux, cloisonnement des canaux privés, serveur temps réel arrêté), les agrégats de pilotage
 (taux, délai, activité hebdomadaire, solde de congés, cloisonnement des activités)
 et le compte de l'utilisateur (fiche, mot de passe, sessions ouvertes,
 notifications soldées d'un coup).
@@ -395,10 +395,10 @@ npm run build
 
 | Onglet | Ce qu'on y fait |
 |--------|-----------------|
-| **Demandes** | Carte de synthèse annuelle (jours pris, rythme des six derniers mois, délai de réponse habituel, prochaine échéance), compteurs par statut, filtres, dépôt d'une demande. |
+| **Demandes** | Planning de ses absences sur quatre semaines, congés validés dans l'année, délai de réponse moyen, prochaine échéance, liste filtrable par statut, dépôt d'une demande. |
 | **Matériel** | Le catalogue de l'inventaire : recherche, filtres par catégorie, état du stock en trois paliers, et dépôt d'une demande avec la référence déjà choisie. |
 | **Alertes** | Les notifications reçues, lues ou non. |
-| **Profil** | Fiche du compte, modification des informations, changement de mot de passe, appareils connectés, réglage des alertes en direct, déconnexion. |
+| **Profil** | Fiche du compte, activité des six derniers mois, modification des informations, changement de mot de passe, appareils connectés, réglage des alertes en direct, déconnexion. |
 
 Écrans secondaires : détail d'une demande (avec son historique), nouvelle
 demande, mes informations, mot de passe, appareils connectés.
@@ -464,6 +464,10 @@ Leur charge utile a exactement la forme des réponses REST (`DemandeResource`,
 `NotificationResource`) : les clients réutilisent leur parseur sans code
 supplémentaire.
 
+**Panne.** Les trois évènements sont aussi en `ShouldRescue` : si Reverb est
+arrêté, la demande ou le verdict aboutit quand même et l'échec va au journal.
+Chaque annonce attend 2 secondes au plus.
+
 **Autorisation.** Les canaux sont privés. La signature passe par
 `POST /api/broadcasting/auth`, placée sous `auth:sanctum` et sous le préfixe
 `/api` — les clients à jeton n'ont pas de session web, et le préfixe les fait
@@ -474,7 +478,7 @@ n'écoute que son propre canal, et le canal d'administration exige un rôle
 
 **Côté web** ([`web/src/context/RealtimeContext.jsx`](web/src/context/RealtimeContext.jsx)) :
 `laravel-echo` + `pusher-js`, une seule connexion pour la session, redistribuée
-aux pages par le hook `useRealtimeEvent`. À l'écran : le rail affiche « En
+aux pages par le hook `useRealtimeEvent`. À l'écran : le menu affiche « En
 direct », son compteur de demandes en attente bouge, une ligne qui arrive ou
 change de statut s'illumine brièvement, et un bandeau annonce chaque dépôt.
 
@@ -482,9 +486,8 @@ change de statut s'illumine brièvement, et un bandeau annonce chaque dépôt.
 le protocole Pusher est parlé directement au-dessus de `web_socket_channel`
 (connexion, signature du canal, abonnement, battement de cœur, reconnexion à
 intervalle croissant). Ce choix évite un greffon natif, qui aurait exclu Flutter
-web. À l'écran : une bannière « À l'instant », la pastille rouge sur l'onglet
-Notifications, la carte de la demande qui bascule sur place, et les compteurs de
-l'en-tête qui suivent.
+web. À l'écran : un message en bas d'écran, la pastille rouge sur l'onglet
+Alertes, la demande qui change de statut sur place, et le planning qui suit.
 
 Si Reverb n'est pas lancé, les deux applications fonctionnent normalement en
 mode requête/réponse ; seules les mises à jour instantanées manquent.
@@ -562,14 +565,14 @@ en portrait comme en paysage. Vérifié de 320 px à 1920 px de large.
 
 | Largeur | Navigation | Tableaux |
 |---|---|---|
-| ≥ 1280 px | rail latéral | grille classique |
-| 881 – 1280 px | rail latéral | fiches dès que la colonne se resserre |
-| ≤ 880 px | barre haute, onglets défilants | fiches |
+| > 1080 px | menu latéral | grille classique |
+| 861 à 1080 px | menu latéral resserré | fiches dès que la colonne se resserre |
+| ≤ 860 px | barre haute, onglets défilants | fiches |
 | ≤ 560 px | barre compacte (pastille et déconnexion en icônes) | fiches, modales en feuille remontante |
 
 Le passage du tableau à la fiche ne dépend **pas** de la largeur de la fenêtre
 mais de celle réellement offerte au tableau, mesurée par une *container query*
-sur `.table-wrap`. C'est nécessaire : le rail bascule à un autre seuil, et les
+sur `.tableau`. C'est nécessaire : le menu bascule à un autre seuil, et les
 deux valeurs divergeraient. En mode fiche, chaque cellule reprend son en-tête de
 colonne comme étiquette, via `data-label`, dans une colonne de largeur fixe pour
 que l'œil relie l'étiquette à sa valeur.
@@ -585,90 +588,58 @@ marge habituelle, sur tablette elle recentre le contenu au lieu de l'étirer. La
 marge se pose sur le `padding` des listes, ce qui garde le geste de défilement
 sur toute la largeur.
 
-Sur écran bas de plafond — téléphone en paysage — les compteurs de l'en-tête et
-l'accroche de l'écran de connexion s'effacent pour rendre la hauteur au
-contenu. L'agrandissement système du texte est honoré jusqu'à 1,4x, au-delà
-duquel les cartes déborderaient.
+Sur écran bas de plafond (téléphone en paysage), la recherche du catalogue et le
+calendrier de l'écran de connexion s'effacent pour rendre la hauteur au contenu. L'agrandissement système du texte est honoré jusqu'à 1,4x, au-delà
+duquel les lignes déborderaient.
 
 ---
 
 ## Charte graphique
 
-Les trois interfaces partagent le même système de design (« Aurore ») : les
-plans sombres portent le spectacle — dégradés, halos, grands chiffres — pendant
-que les zones de contenu restent calmes et lisibles.
+Onélé reprend deux objets que tout service RH connaît : le planning mural et le
+registre des absences. L'interface reste grise et plate ; la couleur ne sert
+qu'à agir, à sélectionner et à montrer une absence.
 
-| Jeton | Valeur | Usage |
-|---|---|---|
-| Fond papier | `#ECF1EF` | Fond des pages |
-| Plan sombre | `#101E1B` | Rail de navigation, panneau héros, en-têtes mobiles |
-| Dégradé signature | `#17506E` → `#2AA8C4` | Actions primaires, tampon de marque, anneau actif |
-| Accent lumineux | `#5FCBE0` | Éléments actifs sur fond sombre |
-| Vert / Ambre / Rouge | `#1E7A4E` / `#916510` / `#AE3A34` | **Réservés aux statuts** (validée / en attente / refusée) |
+| Jeton | Clair | Sombre (web) | Usage |
+|---|---|---|---|
+| Fond | `#F6F6F5` | `#111111` | Fond des pages |
+| Surface | `#FFFFFF` | `#181818` | Blocs, tableaux, champs |
+| Texte | `#1A1A19` / `#52524F` / `#6B6B67` | `#EDEDEC` / `#B0B0AD` / `#92928F` | Trois niveaux, pas un de plus |
+| Encre | `#17506E` | `#7DB7D3` | Action principale, sélection, absences du planning |
+| Vert / Ocre / Rouge | `#23714A` / `#8A5A0B` / `#B0352C` | `#6FC096` / `#D9A650` / `#EC8A80` | **Réservés aux statuts** (validée / en attente / refusée) |
+
+Pas de dégradé ni de halo. Deux rayons : 8 px pour les contrôles, 12 px pour les
+blocs. Les espacements suivent une grille de 4 px.
+
+### Deux éléments communs
+
+- **Le planning des absences.** Quatre semaines, par personne pour les RH, en
+  page de calendrier pour l'employé. Une absence validée est pleine, une absence
+  en attente est hachurée : la différence se lit sans la couleur.
+- **Le feuillet de calendrier.** Le jour en grand, le mois dessous. Il ouvre
+  chaque demande dans l'application mobile, et sur le web celles à traiter.
 
 ### Typographie
 
-Les deux plateformes partagent les deux mêmes familles, ce qui fait que le web
-et le mobile se reconnaissent au premier coup d'œil.
-
-| Rôle | Famille | Où |
-|------|---------|-----|
-| Voix de la marque | **Fraunces** 600/700 | Logotype, titres d'écran, grands chiffres |
-| Texte courant | **IBM Plex Sans** 400–700 | Tout le reste |
-
-Sur le web, elles sont chargées depuis Google Fonts ; sur mobile, les fichiers
-sont embarqués dans `mobile/fonts/` (déclarés dans `pubspec.yaml`) — l'application
-ne dépend donc d'aucun réseau pour s'afficher correctement.
-
-> Fraunces n'embarque pas la flèche « → » : tout glyphe hors de son jeu doit
-> rester en Plex, sinon il se rendrait en tofu.
+Une seule famille, **IBM Plex Sans** (400, 500 et 600). Les fichiers sont
+embarqués des deux côtés, dans `web/src/polices/` et `mobile/fonts/` :
+l'affichage ne dépend d'aucun service extérieur.
 
 ### Logotype
 
-Un anneau surmonté de son accent — le « Ó » d'Onélé réduit à deux formes.
-Il est **dessiné** (SVG côté web, `CustomPaint`-libre côté Flutter) et non écrit :
-même géométrie au pixel près des deux côtés, et aucune dépendance à une fonte.
+Un anneau surmonté de son accent, le « Ó » d'Onélé réduit à deux formes. Il est
+dessiné (SVG sur le web, `CustomPaint` sur le mobile) et non écrit. L'icône de
+l'application reprend le même tracé.
 
-### Palette de données
+### Statuts et graphiques
 
-Les trois teintes qui portent les types de demande dans les graphiques ne sont
-pas choisies à l'œil : elles sont **calculées puis validées**.
+Un statut s'écrit toujours en toutes lettres, précédé d'un point : plein quand
+la décision est prise, évidé tant qu'elle est attendue. Les graphiques n'ont
+qu'une teinte, l'encre, avec un gris pour la série de comparaison, et chacun
+donne ses valeurs en texte pour les lecteurs d'écran.
 
-| Type | Couleur | OKLCH |
-|---|---|---|
-| Congé | `#0FA7BF` | L 0,67 · C 0,12 |
-| Permission | `#6B3CC1` | L 0,49 · C 0,20 |
-| Matériel | `#9A5F1A` | L 0,54 · C 0,11 |
-
-Elles conservent les teintes d'origine mais avec des pas de luminosité et de
-chroma retenus par recherche, puis contrôlés sur les trois fonds réels (carte
-blanche, carte sombre, panneau héros) :
-
-| Contrôle | Avant | Après | Seuil |
-|---|---|---|---|
-| Séparation daltonienne (deutéranopie) | ΔE 7,0 | **ΔE 21,1** | ≥ 8 |
-| Lisibilité en vision normale | ΔE 14,0 ❌ | **ΔE 27,8** | ≥ 15 |
-| Chroma minimum | 0,078 ❌ | **≥ 0,11** | ≥ 0,10 |
-
-Deux règles en découlent, appliquées partout :
-
-- **Les chiffres portent le sans de l'interface**, jamais Fraunces : une police
-  d'affichage sur un grand nombre se lit comme un ornement. Fraunces reste aux
-  titres et au texte éditorial.
-- **Chaque graphique porte une étiquette directe** (la valeur extrême) et, sur
-  le web, une table équivalente hors écran — le contraste d'une teinte passe
-  sous 3:1, la valeur doit rester atteignable autrement que par la couleur.
-
-Aucune couleur de marque n'emprunte les teintes de statut : un badge vert veut
-toujours dire « validée ». Les définitions vivent dans
-[`web/src/index.css`](web/src/index.css) (variables CSS, thème clair **et**
-sombre) et [`mobile/lib/theme/app_theme.dart`](mobile/lib/theme/app_theme.dart)
-(classe `AppColors`).
-
-Typographie web : **Fraunces** (titres et grands chiffres), **IBM Plex Sans**
-(texte), **IBM Plex Mono** (étiquettes et valeurs numériques). Le mobile utilise
-la police système de chaque plateforme (SF Pro sur iOS, Roboto sur Android) pour
-un rendu natif.
-
-Les animations (aurore qui dérive, chiffres qui défilent, lignes qui entrent en
-cascade) respectent toutes le réglage système « animations réduites ».
+Les définitions vivent dans [`web/src/index.css`](web/src/index.css) (variables
+CSS, thèmes clair et sombre) et
+[`mobile/lib/theme/app_theme.dart`](mobile/lib/theme/app_theme.dart) (classes
+`AppColors` et `AppText`). Les rares animations sont courtes et respectent, sur
+le web, le réglage système « animations réduites ».

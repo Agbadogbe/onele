@@ -35,14 +35,14 @@ L'application s'organise en quatre onglets.
 
 ### Demandes
 
-L'écran d'accueil. En haut, une carte de synthèse annuelle : jours déjà pris,
-rythme des six derniers mois, délai de réponse habituel, prochaine échéance.
-En dessous, les compteurs par statut puis la liste des demandes, filtrable.
+L'écran d'accueil. En haut, le planning de vos absences sur quatre semaines :
+plein pour une absence validée, hachuré pour une absence en attente. En dessous,
+les congés validés dans l'année, le délai de réponse moyen et la prochaine
+échéance, puis la liste des demandes, filtrable par statut.
 
 **Déposer une demande** ouvre un formulaire en trois variantes :
 
-- **Congé** : dates de début et de fin, motif. Le nombre de jours est calculé
-  automatiquement.
+- **Congé** : type de congé, dates de début et de fin, nombre de jours ouvrés.
 - **Permission** : une date, une plage horaire, un motif. C'est une absence
   courte, dans la journée.
 - **Matériel** : la référence choisie dans le catalogue, la quantité, la
@@ -58,7 +58,7 @@ des changements de statut, qui les a faits et quand.
 ### Matériel
 
 Le catalogue de l'inventaire. Recherche par nom, filtres par catégorie, et pour
-chaque référence l'état du stock en trois paliers (disponible, tendu, épuisé).
+chaque référence l'état du stock en trois paliers (disponible, stock bas, épuisé).
 Le bouton de demande depuis une fiche ouvre le formulaire avec la référence
 déjà renseignée.
 
@@ -83,15 +83,16 @@ réinitialisation par courriel n'est pas branchée.
 
 ### Tableau de bord
 
-L'état du service en un écran : demandes en attente, volumes par type et par
-statut, activité récente. C'est la page d'atterrissage après connexion.
+L'état du service en un écran : les demandes à traiter, les chiffres clés, le
+planning des absences sur quatre semaines, l'activité récente et le stock à
+surveiller. C'est la page d'atterrissage après connexion.
 
 ### Demandes
 
 Le cœur du travail. Le tableau liste toutes les demandes de l'entreprise, avec
-filtres par type, par statut et par personne. Chaque ligne s'ouvre sur le
-détail : les informations saisies par l'employé, son historique, et les deux
-actions **Approuver** et **Refuser**.
+un filtre pour celles en attente et un par type. Chaque ligne en attente porte
+les deux actions **Valider** et **Refuser**, avec un commentaire facultatif que
+l'employé lira dans son application.
 
 La décision est immédiate : l'employé concerné la reçoit sur son téléphone en
 quelques dizaines de millisecondes s'il a l'application ouverte, sinon à sa
@@ -128,7 +129,7 @@ Les deux applications gardent une liaison ouverte avec le serveur. Concrètement
   l'employé et y déclenche une alerte, sans qu'il touche à rien.
 
 Si le serveur de diffusion n'est pas démarré, tout reste utilisable : les
-interfaces l'indiquent (« Hors ligne » dans le rail latéral du web) et les
+interfaces l'indiquent (« Hors ligne » dans le menu latéral du web) et les
 informations se mettent à jour au rechargement.
 
 Ces alertes sont **dans l'application**. Elles supposent qu'elle soit ouverte.

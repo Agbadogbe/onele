@@ -21,10 +21,10 @@ le serveur temps réel (`php artisan reverb:start`) pour les alertes en direct.
 | Dossier | Contenu |
 |---|---|
 | `lib/screens/` | Un fichier par écran ; `home_shell.dart` porte les quatre onglets. |
-| `lib/widgets/` | Les briques partagées : cartes, en-tête sombre, ossatures de chargement. |
+| `lib/widgets/` | Les briques partagées : blocs, planning, statuts, lignes d'attente. |
 | `lib/services/` | Client HTTP, authentification, liaison temps réel (protocole Pusher parlé à la main). |
 | `lib/theme/` | Jetons de couleur, typographie et thème Material. |
-| `fonts/` | Fraunces et IBM Plex Sans, embarquées : aucun appel réseau pour le rendu. |
+| `fonts/` | IBM Plex Sans, embarquée : aucun appel réseau pour le rendu. |
 
 ## Vérifications
 
