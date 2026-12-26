@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' show Platform;
 
@@ -30,6 +31,9 @@ class ApiException implements Exception {
 
 class ApiClient {
   static const _tokenKey = 'onele_token';
+  static const _delaiMax = Duration(seconds: 15);
+  static const _injoignable =
+      'Le serveur est injoignable. Vérifiez votre connexion et réessayez.';
 
   Future<String?> get token async {
     final prefs = await SharedPreferences.getInstance();
@@ -67,12 +71,27 @@ class ApiClient {
     throw ApiException(message, res.statusCode);
   }
 
+  /// Envoie la requête et traduit les pannes de réseau : sans cela, l'écran
+  /// afficherait le texte brut de l'exception, adresse du serveur comprise.
+  Future<dynamic> _envoyer(Future<http.Response> Function() requete) async {
+    try {
+      final res = await requete().timeout(_delaiMax);
+      final data = _decode(res);
+      _throwIfError(res, data);
+      return data;
+    } on http.ClientException {
+      throw ApiException(_injoignable, 0);
+    } on TimeoutException {
+      throw ApiException(_injoignable, 0);
+    } on FormatException {
+      throw ApiException('Le serveur a renvoyé une réponse illisible.', 0);
+    }
+  }
+
   Future<dynamic> get(String path, {Map<String, String>? query}) async {
     final uri = Uri.parse('$apiBase$path').replace(queryParameters: query);
-    final res = await http.get(uri, headers: await _headers());
-    final data = _decode(res);
-    _throwIfError(res, data);
-    return data;
+    final headers = await _headers();
+    return _envoyer(() => http.get(uri, headers: headers));
   }
 
   Future<dynamic> post(
@@ -80,44 +99,42 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool auth = true,
   }) async {
-    final res = await http.post(
-      Uri.parse('$apiBase$path'),
-      headers: await _headers(withBody: true),
-      body: body != null ? jsonEncode(body) : null,
+    final headers = await _headers(withBody: true);
+    return _envoyer(
+      () => http.post(
+        Uri.parse('$apiBase$path'),
+        headers: headers,
+        body: body != null ? jsonEncode(body) : null,
+      ),
     );
-    final data = _decode(res);
-    _throwIfError(res, data);
-    return data;
   }
 
   Future<dynamic> put(String path, {Map<String, dynamic>? body}) async {
-    final res = await http.put(
-      Uri.parse('$apiBase$path'),
-      headers: await _headers(withBody: true),
-      body: body != null ? jsonEncode(body) : null,
+    final headers = await _headers(withBody: true);
+    return _envoyer(
+      () => http.put(
+        Uri.parse('$apiBase$path'),
+        headers: headers,
+        body: body != null ? jsonEncode(body) : null,
+      ),
     );
-    final data = _decode(res);
-    _throwIfError(res, data);
-    return data;
   }
 
   Future<dynamic> patch(String path, {Map<String, dynamic>? body}) async {
-    final res = await http.patch(
-      Uri.parse('$apiBase$path'),
-      headers: await _headers(withBody: true),
-      body: body != null ? jsonEncode(body) : null,
+    final headers = await _headers(withBody: true);
+    return _envoyer(
+      () => http.patch(
+        Uri.parse('$apiBase$path'),
+        headers: headers,
+        body: body != null ? jsonEncode(body) : null,
+      ),
     );
-    final data = _decode(res);
-    _throwIfError(res, data);
-    return data;
   }
 
   Future<void> delete(String path) async {
-    final res = await http.delete(
-      Uri.parse('$apiBase$path'),
-      headers: await _headers(),
+    final headers = await _headers();
+    await _envoyer(
+      () => http.delete(Uri.parse('$apiBase$path'), headers: headers),
     );
-    final data = _decode(res);
-    _throwIfError(res, data);
   }
 }

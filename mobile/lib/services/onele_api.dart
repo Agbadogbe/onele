@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'api_client.dart';
 import '../models/user.dart';
 import '../models/demande.dart';
@@ -15,7 +17,12 @@ class OneleApi {
   Future<AppUser> login(String email, String password) async {
     final data = await _client.post(
       '/login',
-      body: {'email': email, 'password': password},
+      body: {
+        'email': email,
+        'password': password,
+        // Pour que « Appareils connectés » distingue le téléphone du web.
+        if (!kIsWeb) 'appareil': 'mobile',
+      },
       auth: false,
     );
     await _client.setToken(data['token'] as String);

@@ -25,6 +25,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   bool _erreur = false;
 
   StreamSubscription<AppNotification>? _ecoute;
+  StreamSubscription<void>? _reprise;
   final _recentes = <int>{};
   final _minuteries = <Timer>[];
 
@@ -37,11 +38,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     _ecoute = context.read<RealtimeProvider>().notificationsRecues.listen(
       _inserer,
     );
+    _reprise = context.read<RealtimeProvider>().reprises.listen(
+      (_) => _load(discret: true),
+    );
   }
 
   @override
   void dispose() {
     _ecoute?.cancel();
+    _reprise?.cancel();
     for (final minuterie in _minuteries) {
       minuterie.cancel();
     }
@@ -65,7 +70,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
-  Future<void> _load() async {
+  /// [discret] : rattrapage en arrière-plan, qui se tait s'il échoue.
+  Future<void> _load({bool discret = false}) async {
     if (_notifications.isEmpty) setState(() => _loading = true);
     try {
       final n = await _api.notifications();
@@ -76,7 +82,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _erreur = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || (discret && _notifications.isNotEmpty)) return;
       setState(() {
         _loading = false;
         _erreur = true;
@@ -141,6 +147,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             action: nonLues > 0
                 ? TextButton(
                     onPressed: _toutMarquerLu,
+                    // Le texte s'aligne sur le bord des blocs.
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
                     child: const Text('Tout marquer comme lu'),
                   )
                 : enDirect

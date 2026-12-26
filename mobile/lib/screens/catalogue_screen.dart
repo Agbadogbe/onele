@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/materiel.dart';
 import '../services/onele_api.dart';
+import '../services/realtime_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/dates.dart';
 import '../widgets/common.dart';
@@ -80,7 +82,10 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
         ),
       ),
     );
-    if (cree == true) await _charger();
+    if (cree != true || !mounted) return;
+    // La nouvelle demande doit aussi apparaître dans « Mes demandes ».
+    context.read<RealtimeProvider>().signalerChangement();
+    await _charger();
   }
 
   @override
@@ -130,6 +135,8 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
               onRefresh: _charger,
               color: AppColors.encre,
               child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   if (_erreur != null)

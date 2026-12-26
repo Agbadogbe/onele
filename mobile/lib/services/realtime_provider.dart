@@ -27,6 +27,7 @@ class RealtimeProvider extends ChangeNotifier {
   StreamSubscription<bool>? _ecouteEtats;
   int? _utilisateurId;
   bool _libere = false;
+  bool _dejaConnecte = false;
 
   /// Vrai tant que la liaison WebSocket est établie.
   bool connecte = false;
@@ -72,6 +73,31 @@ class RealtimeProvider extends ChangeNotifier {
   Stream<AppNotification> get notificationsRecues => _notifications.stream;
   Stream<Demande> get demandesTraitees => _demandes.stream;
 
+  final _reprises = StreamController<void>.broadcast();
+
+  /// Les données ont pu changer sans passer par la liaison : retour après une
+  /// coupure, que le serveur ne rejoue pas, ou demande déposée depuis un autre
+  /// onglet. Les écrans rechargent alors ce qu'ils affichent.
+  Stream<void> get reprises => _reprises.stream;
+
+  /// Retour au premier plan après une vraie mise en veille.
+  void reprendre() {
+    if (_utilisateurId == null) return;
+    _rattraper();
+    _client?.relancer();
+  }
+
+  /// À appeler après un dépôt ou une annulation.
+  void signalerChangement() {
+    if (!_libere) _reprises.add(null);
+  }
+
+  void _rattraper() {
+    if (_libere) return;
+    _reprises.add(null);
+    unawaited(rafraichirNonLues());
+  }
+
   /// Aligne la liaison sur l'état d'authentification : `null` à la déconnexion.
   void synchroniser(int? utilisateurId) {
     if (utilisateurId == _utilisateurId) return;
@@ -97,6 +123,9 @@ class RealtimeProvider extends ChangeNotifier {
     _ecouteEtats = client.etats.listen((ouverte) {
       connecte = ouverte;
       _prevenir();
+      if (!ouverte) return;
+      if (_dejaConnecte) _rattraper();
+      _dejaConnecte = true;
     });
 
     client.demarrer(['private-utilisateur.$utilisateurId']);
@@ -112,6 +141,7 @@ class RealtimeProvider extends ChangeNotifier {
     _client = null;
 
     connecte = false;
+    _dejaConnecte = false;
     nonLues = 0;
     _prevenir();
   }
@@ -170,6 +200,7 @@ class RealtimeProvider extends ChangeNotifier {
     unawaited(_client?.liberer());
     unawaited(_notifications.close());
     unawaited(_demandes.close());
+    unawaited(_reprises.close());
     super.dispose();
   }
 }

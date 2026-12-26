@@ -72,6 +72,22 @@ class AppText {
   );
 }
 
+/// Material écarte les lettres pour Roboto ; Plex est déjà assez ouverte.
+TextTheme _sansApproche(TextTheme t) {
+  TextStyle? serre(TextStyle? s) => s?.copyWith(letterSpacing: 0);
+  return t.copyWith(
+    titleLarge: serre(t.titleLarge),
+    titleMedium: serre(t.titleMedium),
+    titleSmall: serre(t.titleSmall),
+    bodyLarge: serre(t.bodyLarge),
+    bodyMedium: serre(t.bodyMedium),
+    bodySmall: serre(t.bodySmall),
+    labelLarge: serre(t.labelLarge),
+    labelMedium: serre(t.labelMedium),
+    labelSmall: serre(t.labelSmall),
+  );
+}
+
 ThemeData buildAppTheme() {
   final base = ThemeData(useMaterial3: true, fontFamily: familleTexte);
 
@@ -273,10 +289,12 @@ ThemeData buildAppTheme() {
       thickness: 1,
       space: 1,
     ),
-    textTheme: base.textTheme.apply(
-      fontFamily: familleTexte,
-      bodyColor: AppColors.texte,
-      displayColor: AppColors.texte,
+    textTheme: _sansApproche(
+      base.textTheme.apply(
+        fontFamily: familleTexte,
+        bodyColor: AppColors.texte,
+        displayColor: AppColors.texte,
+      ),
     ),
   );
 }

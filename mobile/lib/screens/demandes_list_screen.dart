@@ -33,6 +33,7 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
   String _filtre = 'toutes';
 
   StreamSubscription<Demande>? _ecoute;
+  StreamSubscription<void>? _reprise;
   final _recentes = <int>{};
   final _minuteries = <Timer>[];
 
@@ -46,11 +47,15 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
     _ecoute = context.read<RealtimeProvider>().demandesTraitees.listen(
       _appliquerVerdict,
     );
+    _reprise = context.read<RealtimeProvider>().reprises.listen(
+      (_) => _load(discret: true),
+    );
   }
 
   @override
   void dispose() {
     _ecoute?.cancel();
+    _reprise?.cancel();
     for (final minuterie in _minuteries) {
       minuterie.cancel();
     }
@@ -86,7 +91,8 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
     );
   }
 
-  Future<void> _load() async {
+  /// [discret] : rattrapage en arrière-plan, qui se tait s'il échoue.
+  Future<void> _load({bool discret = false}) async {
     // Un rafraîchissement garde la liste à l'écran : seul le premier
     // chargement montre les lignes d'attente.
     if (_demandes.isEmpty) setState(() => _loading = true);
@@ -104,7 +110,7 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
         _erreur = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || (discret && _demandes.isNotEmpty)) return;
       setState(() {
         _loading = false;
         _erreur = true;
@@ -125,14 +131,18 @@ class _DemandesListScreenState extends State<DemandesListScreen> {
         builder: (_) => DemandeDetailScreen(demandeId: demande.id),
       ),
     );
-    if (change == true) _load();
+    if (change == true && mounted) {
+      context.read<RealtimeProvider>().signalerChangement();
+    }
   }
 
   Future<void> _creer() async {
     final cree = await Navigator.of(
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => const NewDemandeScreen()));
-    if (cree == true) _load();
+    if (cree == true && mounted) {
+      context.read<RealtimeProvider>().signalerChangement();
+    }
   }
 
   @override

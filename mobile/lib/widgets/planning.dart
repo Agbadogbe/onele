@@ -184,7 +184,7 @@ class _Case extends StatelessWidget {
                 right: Radius.circular(lendemain?.id == a.id ? 0 : 6),
               ),
               child: CustomPaint(
-                painter: _Trame(validee: validee),
+                painter: _Trame(validee: validee, rang: jour.weekday - 1),
                 child: Center(child: chiffre),
               ),
             ),
@@ -196,7 +196,10 @@ class _Case extends StatelessWidget {
 class _Trame extends CustomPainter {
   final bool validee;
 
-  const _Trame({required this.validee});
+  /// Place dans la semaine : les hachures se raccordent d'un jour au suivant.
+  final int rang;
+
+  const _Trame({required this.validee, this.rang = 0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -211,7 +214,8 @@ class _Trame extends CustomPainter {
     final trait = Paint()
       ..color = AppColors.encre.withValues(alpha: 0.16)
       ..strokeWidth = 2.5;
-    for (var x = -size.height; x < size.width; x += 8) {
+    final decalage = (rang * size.width) % 8;
+    for (var x = -size.height - decalage; x < size.width; x += 8) {
       canvas.drawLine(
         Offset(x, size.height),
         Offset(x + size.height, 0),
@@ -221,7 +225,8 @@ class _Trame extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Trame ancien) => ancien.validee != validee;
+  bool shouldRepaint(_Trame ancien) =>
+      ancien.validee != validee || ancien.rang != rang;
 }
 
 class _Cle extends StatelessWidget {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,11 +28,27 @@ class ProfilScreen extends StatefulWidget {
 class _ProfilScreenState extends State<ProfilScreen> {
   final _api = OneleApi();
   MonActivite? _activite;
+  final _ecoutes = <StreamSubscription<void>>[];
 
   @override
   void initState() {
     super.initState();
     _charger();
+
+    // Les totaux suivent les demandes déposées, annulées ou traitées ailleurs.
+    final tempsReel = context.read<RealtimeProvider>();
+    _ecoutes.addAll([
+      tempsReel.reprises.listen((_) => _charger()),
+      tempsReel.demandesTraitees.listen((_) => _charger()),
+    ]);
+  }
+
+  @override
+  void dispose() {
+    for (final ecoute in _ecoutes) {
+      ecoute.cancel();
+    }
+    super.dispose();
   }
 
   Future<void> _charger() async {

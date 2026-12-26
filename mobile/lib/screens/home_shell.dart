@@ -42,6 +42,7 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
   StreamSubscription<AppNotification>? _ecoute;
+  late final AppLifecycleListener _cycle;
 
   static const _screens = [
     DemandesListScreen(),
@@ -58,11 +59,17 @@ class _HomeShellState extends State<HomeShell> {
     _ecoute = context.read<RealtimeProvider>().notificationsRecues.listen(
       _annoncer,
     );
+    // Seulement après une vraie mise en veille : ouvrir le centre de contrôle
+    // ne déclenche rien.
+    _cycle = AppLifecycleListener(
+      onRestart: () => context.read<RealtimeProvider>().reprendre(),
+    );
   }
 
   @override
   void dispose() {
     _ecoute?.cancel();
+    _cycle.dispose();
     super.dispose();
   }
 
@@ -79,6 +86,9 @@ class _HomeShellState extends State<HomeShell> {
       ..showSnackBar(
         SnackBar(
           duration: const Duration(seconds: 5),
+          // Avec un bouton, Flutter garde le bandeau à l'écran par défaut : il
+          // recouvrait alors les boutons du bas jusqu'à être balayé.
+          persist: false,
           width: large ? largeurLecture : null,
           margin: large ? null : const EdgeInsets.fromLTRB(12, 0, 12, 12),
           content: Row(
@@ -101,7 +111,11 @@ class _HomeShellState extends State<HomeShell> {
           action: SnackBarAction(
             label: 'Voir',
             textColor: const Color(0xFF9CCAE0),
-            onPressed: () => setState(() => _index = 2),
+            onPressed: () {
+              // Une fiche ouverte par-dessus cacherait l'onglet Alertes.
+              Navigator.of(context).popUntil((route) => route.isFirst);
+              setState(() => _index = 2);
+            },
           ),
         ),
       );

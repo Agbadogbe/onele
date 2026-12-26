@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -10,9 +12,12 @@ const double largeurLecture = 560;
 /// Marge latérale qui recentre le contenu dès que l'écran dépasse cette
 /// largeur. Elle se pose sur le `padding` d'une liste : la zone de défilement
 /// garde toute la largeur, donc le geste aussi, et seul le contenu est centré.
+///
+/// En paysage, elle contourne aussi l'encoche et les coins arrondis.
 double margeLaterale(BuildContext context, {double minimum = 16}) {
   final reste = (MediaQuery.sizeOf(context).width - largeurLecture) / 2;
-  return reste > minimum ? reste : minimum;
+  final encoche = MediaQuery.viewPaddingOf(context);
+  return [reste, minimum, encoche.left, encoche.right].reduce(math.max);
 }
 
 /// Vrai sur un écran bas de plafond (téléphone en paysage), où un en-tête
@@ -312,6 +317,9 @@ class EnTete extends StatelessWidget {
 
     return SafeArea(
       bottom: false,
+      // Les côtés sont déjà comptés dans la marge.
+      left: false,
+      right: false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           marge,
@@ -323,7 +331,8 @@ class EnTete extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 44),
+              // La hauteur d'un bouton : le titre reste en place avec ou sans action.
+              constraints: const BoxConstraints(minHeight: 48),
               child: Row(
                 children: [
                   Expanded(
@@ -451,14 +460,17 @@ class LigneDeBloc extends StatelessWidget {
         color: surbrillance ? AppColors.encreVoile : AppColors.surface,
         child: Material(
           type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (rang > 0) const Divider(),
-                Padding(padding: padding, child: child),
-              ],
+          child: Semantics(
+            button: onTap != null,
+            child: InkWell(
+              onTap: onTap,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (rang > 0) const Divider(),
+                  Padding(padding: padding, child: child),
+                ],
+              ),
             ),
           ),
         ),
@@ -621,42 +633,48 @@ class LigneReglage extends StatelessWidget {
     return Column(
       children: [
         if (!premiere) const Divider(indent: 48),
-        InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              child: Row(
-                children: [
-                  Icon(icone, size: 20, color: AppColors.texte2),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(libelle, style: AppText.corps),
-                        if (valeur != null)
-                          Text(
-                            valeur!,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.discret,
-                          ),
-                      ],
+        Semantics(
+          button: onTap != null,
+          child: InkWell(
+            onTap: onTap,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Icon(icone, size: 20, color: AppColors.texte2),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(libelle, style: AppText.corps),
+                          if (valeur != null)
+                            Text(
+                              valeur!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppText.discret,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  fin ??
-                      (onTap == null
-                          ? const SizedBox.shrink()
-                          : const Icon(
-                              Icons.chevron_right,
-                              size: 20,
-                              color: AppColors.texte3,
-                            )),
-                ],
+                    const SizedBox(width: 8),
+                    fin ??
+                        (onTap == null
+                            ? const SizedBox.shrink()
+                            : const Icon(
+                                Icons.chevron_right,
+                                size: 20,
+                                color: AppColors.texte3,
+                              )),
+                  ],
+                ),
               ),
             ),
           ),

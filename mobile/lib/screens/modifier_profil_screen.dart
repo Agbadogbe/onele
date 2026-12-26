@@ -84,6 +84,7 @@ class _ModifierProfilScreenState extends State<ModifierProfilScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(marge, 8, marge, 34),
           children: [
             ZoneLecture(

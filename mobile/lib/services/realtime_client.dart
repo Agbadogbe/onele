@@ -82,6 +82,18 @@ class RealtimeClient {
     _connecter();
   }
 
+  /// Rouvre la liaison sans attendre : au retour au premier plan, iOS a pu
+  /// couper la connexion sans prévenir.
+  void relancer() {
+    if (_arrete) return;
+    _battement?.cancel();
+    final etaitConnecte = _socketId != null;
+    unawaited(_fermerSocket());
+    if (etaitConnecte && !_etats.isClosed) _etats.add(false);
+    _tentatives = 0;
+    _connecter();
+  }
+
   /// Ferme la liaison ; aucune reconnexion ne sera tentée ensuite.
   Future<void> arreter() async {
     _arrete = true;
@@ -99,11 +111,15 @@ class RealtimeClient {
   }
 
   Future<void> _fermerSocket() async {
+    // Les champs se libèrent d'abord : une nouvelle connexion peut s'ouvrir
+    // pendant que l'ancienne finit de se fermer.
+    final ecoute = _ecoute;
+    final socket = _socket;
     _socketId = null;
-    await _ecoute?.cancel();
     _ecoute = null;
-    await _socket?.sink.close();
     _socket = null;
+    await ecoute?.cancel();
+    unawaited(socket?.sink.close().catchError((_) {}));
   }
 
   void _connecter() {
@@ -124,7 +140,7 @@ class RealtimeClient {
       unawaited(
         socket.ready.catchError((Object erreur) {
           debugPrint('Temps réel : serveur injoignable ($erreur)');
-          _replanifier();
+          if (identical(socket, _socket)) _replanifier();
         }),
       );
 

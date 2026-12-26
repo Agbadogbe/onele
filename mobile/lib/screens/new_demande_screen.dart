@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../models/materiel.dart';
 import '../services/onele_api.dart';
@@ -138,7 +139,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
           if (_datePermission == null ||
               _heureDebut == null ||
               _heureFin == null ||
-              _motifPermission.text.isEmpty) {
+              _motifPermission.text.trim().isEmpty) {
             throw 'Il manque une information : tous les champs sont nécessaires.';
           }
           if (_versApi(_heureFin!).compareTo(_versApi(_heureDebut!)) <= 0) {
@@ -154,7 +155,8 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
         case 'materiel':
           if (_dateMateriel == null ||
               _materielChoisi == null ||
-              _quantite.text.isEmpty) {
+              _quantite.text.isEmpty ||
+              _motifMateriel.text.trim().isEmpty) {
             throw 'Il manque une information : tous les champs sont nécessaires.';
           }
           setState(() => _submitting = true);
@@ -180,7 +182,10 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Nouvelle demande')),
       body: SafeArea(
+        left: false,
+        right: false,
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(
             margeLaterale(context, minimum: 16),
             0,
@@ -309,6 +314,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
             helperText: 'Jours ouvrés, sans les week-ends',
           ),
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
       ],
     );
@@ -367,6 +373,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
             helperText: 'Rendez-vous médical, démarche administrative…',
           ),
           maxLines: 2,
+          textCapitalization: TextCapitalization.sentences,
         ),
       ],
     );
@@ -409,6 +416,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
           controller: _quantite,
           decoration: const InputDecoration(labelText: 'Quantité'),
           keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         ),
         const SizedBox(height: 14),
         TextField(
@@ -418,6 +426,7 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
             helperText: 'Équipement du poste, présentation client…',
           ),
           maxLines: 2,
+          textCapitalization: TextCapitalization.sentences,
         ),
       ],
     );
@@ -431,19 +440,26 @@ class _NewDemandeScreenState extends State<NewDemandeScreen> {
     VoidCallback onTap, {
     IconData icone = Icons.calendar_today_outlined,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.controle),
-      child: InputDecorator(
-        decoration: InputDecoration(
-          labelText: label,
-          suffixIcon: Icon(icone, size: 19, color: AppColors.texte2),
-        ),
-        child: Text(
-          valeur,
-          style: TextStyle(
-            fontSize: 15,
-            color: rempli ? AppColors.texte : AppColors.texte3,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () {
+          // Sans cela, le clavier du champ précédent revient après le choix.
+          FocusManager.instance.primaryFocus?.unfocus();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(AppRadius.controle),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: label,
+            suffixIcon: Icon(icone, size: 19, color: AppColors.texte2),
+          ),
+          child: Text(
+            valeur,
+            style: TextStyle(
+              fontSize: 15,
+              color: rempli ? AppColors.texte : AppColors.texte3,
+            ),
           ),
         ),
       ),

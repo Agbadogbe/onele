@@ -53,7 +53,14 @@ class OneleApp extends StatelessWidget {
             data: mq.copyWith(
               textScaler: mq.textScaler.clamp(maxScaleFactor: 1.4),
             ),
-            child: child!,
+            // Le pavé numérique de l'iPhone n'a pas de touche pour se fermer :
+            // toucher à côté du champ range le clavier.
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              excludeFromSemantics: true,
+              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+              child: child!,
+            ),
           );
         },
         home: const _RootDecider(),
@@ -76,7 +83,31 @@ class _RootDecider extends StatelessWidget {
         return const HomeShell();
       case AuthStatus.unauthenticated:
         return const LoginScreen();
+      case AuthStatus.injoignable:
+        return const _EcranInjoignable();
     }
+  }
+}
+
+/// La session est gardée, mais le serveur ne répond pas.
+class _EcranInjoignable extends StatelessWidget {
+  const _EcranInjoignable();
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: EmptyState(
+          titre: 'Serveur injoignable',
+          texte:
+              'Vérifiez votre connexion, puis réessayez. Vous restez connecté.',
+          action: PrimaryButton(
+            libelle: 'Réessayer',
+            onPressed: context.read<AuthProvider>().reessayer,
+          ),
+        ),
+      ),
+    );
   }
 }
 

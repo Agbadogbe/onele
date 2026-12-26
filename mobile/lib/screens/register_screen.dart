@@ -63,7 +63,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Créer un compte')),
       body: SafeArea(
+        left: false,
+        right: false,
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(
             margeLaterale(context, minimum: 24),
             6,
@@ -92,6 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: TextFormField(
                         controller: _prenom,
                         decoration: const InputDecoration(labelText: 'Prénom'),
+                        textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.next,
                         validator: (v) =>
                             (v == null || v.isEmpty) ? 'Requis' : null,
@@ -102,6 +106,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       child: TextFormField(
                         controller: _nom,
                         decoration: const InputDecoration(labelText: 'Nom'),
+                        textCapitalization: TextCapitalization.words,
                         textInputAction: TextInputAction.next,
                         validator: (v) =>
                             (v == null || v.isEmpty) ? 'Requis' : null,

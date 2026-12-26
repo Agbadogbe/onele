@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 
+import 'api_client.dart';
 import 'onele_api.dart';
 import '../models/user.dart';
 
-enum AuthStatus { checking, authenticated, unauthenticated }
+enum AuthStatus { checking, authenticated, unauthenticated, injoignable }
 
 class AuthProvider extends ChangeNotifier {
   final OneleApi api;
@@ -25,11 +26,26 @@ class AuthProvider extends ChangeNotifier {
     try {
       user = await api.me();
       status = AuthStatus.authenticated;
+    } on ApiException catch (e) {
+      // Seul un jeton refusé ferme la session. Une panne de réseau la garde :
+      // l'utilisateur n'a pas à ressaisir son mot de passe pour autant.
+      if (e.statusCode == 401) {
+        await api.clearSession();
+        status = AuthStatus.unauthenticated;
+      } else {
+        status = AuthStatus.injoignable;
+      }
     } catch (_) {
-      await api.clearSession();
-      status = AuthStatus.unauthenticated;
+      status = AuthStatus.injoignable;
     }
     notifyListeners();
+  }
+
+  /// Nouvel essai depuis l'écran « serveur injoignable ».
+  Future<void> reessayer() async {
+    status = AuthStatus.checking;
+    notifyListeners();
+    await _restore();
   }
 
   Future<bool> login(String email, String password) async {
@@ -80,7 +96,11 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
-    await api.logout();
+    try {
+      await api.logout();
+    } catch (_) {
+      // Hors ligne, le jeton est tout de même effacé de l'appareil.
+    }
     user = null;
     status = AuthStatus.unauthenticated;
     notifyListeners();
