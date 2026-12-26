@@ -428,7 +428,34 @@ flutter run --dart-define=REVERB_APP_KEY=votre-cle
 L'URL de l'API s'adapte automatiquement à la plateforme (voir `lib/services/api_client.dart`) :
 - Chrome / simulateur iOS / macOS / Windows → `http://127.0.0.1:8000/api`
 - Émulateur Android → `http://10.0.2.2:8000/api` (alias réseau vers l'hôte)
-- **Appareil physique** → remplacer par l'IP réseau locale de la machine qui héberge l'API.
+- **Téléphone physique** → l'adresse donnée au lancement par
+  `--dart-define=ONELE_HOTE=…` (nom ou IP de la machine qui héberge l'API).
+
+### Installer l'application sur un iPhone
+
+Depuis un Mac avec Xcode, l'iPhone branché en USB et sur le même Wi-Fi :
+
+```bash
+./scripts/onele.sh     # dans un premier terminal : API et temps réel
+./scripts/iphone.sh    # dans un second : compile et installe
+```
+
+Le script désigne le Mac par son nom local (`….local`), qui reste valable quand
+son adresse IP change. Si le réseau ne résout pas ces noms, donnez l'IP :
+`./scripts/iphone.sh 192.168.1.42`.
+
+Avant la première installation :
+
+1. Sur le Mac, Xcode → Settings → Accounts : ajoutez votre identifiant Apple,
+   puis Manage Certificates → + → Apple Development.
+2. Sur l'iPhone, activez Réglages → Confidentialité et sécurité → Mode
+   développeur.
+3. Après l'installation, approuvez le certificat dans Réglages → Général →
+   VPN et gestion de l'appareil, et acceptez l'accès au réseau local au premier
+   lancement.
+
+Avec un compte Apple gratuit, l'application cesse de s'ouvrir au bout de
+7 jours : relancez le script pour la réinstaller.
 
 ### Tests et analyse statique
 
@@ -533,7 +560,7 @@ apparaît en tête du tableau des RH.
 | `Accès refusé` / `Permission denied` pendant l'installation | dépôt cloné dans un dossier protégé, `C:\Windows\System32` typiquement | Déplacez-le dans votre dossier personnel, puis relancez. |
 | `Address already in use` sur 8000, 8080, 5173 ou 8090 | un ancien lancement tourne encore | Rien à faire : le script réutilise ce qui tourne déjà. Pour repartir de zéro, fermez les fenêtres restées ouvertes. |
 | L'espace web affiche « Hors ligne » | `php artisan reverb:start` n'est pas lancé | Démarrez-le ; l'application reste utilisable sans, simplement sans direct. |
-| Le mobile ne joint pas l'API depuis un émulateur Android | l'émulateur a son propre `localhost` | Rien à faire : le code bascule seul sur `10.0.2.2`. Sur un **téléphone réel**, remplacez l'hôte par l'IP locale de la machine. |
+| Le mobile ne joint pas l'API depuis un émulateur Android | l'émulateur a son propre `localhost` | Rien à faire : le code bascule seul sur `10.0.2.2`. Sur un **téléphone réel**, lancez avec `--dart-define=ONELE_HOTE=…` ou, pour un iPhone, `./scripts/iphone.sh`. |
 | `SQLSTATE… database is locked` | deux processus écrivent en même temps dans SQLite | Rare ici (sessions et cache sont sur fichier). Si cela persiste, passez sur MySQL. |
 
 ## Limites connues
