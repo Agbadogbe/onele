@@ -56,6 +56,10 @@ class ActiviteTest extends TestCase
 
     public function test_un_employe_recoit_son_solde_et_sa_prochaine_echeance(): void
     {
+        // Le solde se compte par année civile : sans date fixe, un congé posé
+        // dans vingt jours basculerait sur l'année suivante dès le 12 décembre.
+        $this->travelTo('2026-06-01 09:00:00');
+
         $admin = User::factory()->admin()->create();
         $employe = User::factory()->create();
 
