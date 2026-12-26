@@ -45,6 +45,11 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        // L'application mobile s'annonce ; sans cette précision, c'est le web.
+        $origine = $request->validate([
+            'appareil' => ['sometimes', 'in:mobile'],
+        ])['appareil'] ?? 'api';
+
         if (! Auth::attempt($credentials)) {
             throw ValidationException::withMessages([
                 'email' => ['Identifiants incorrects.'],
@@ -59,7 +64,7 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('api')->plainTextToken;
+        $token = $user->createToken($origine)->plainTextToken;
 
         return response()->json([
             'user' => new UserResource($user),

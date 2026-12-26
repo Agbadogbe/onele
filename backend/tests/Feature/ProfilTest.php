@@ -131,4 +131,15 @@ class ProfilTest extends TestCase
             ->deleteJson("/api/profil/sessions/{$jeton->accessToken->id}")
             ->assertStatus(422);
     }
+
+    public function test_la_session_dit_si_elle_vient_du_mobile_ou_du_web(): void
+    {
+        $user = User::factory()->create(['password' => Hash::make('ancien-secret')]);
+        $identifiants = ['email' => $user->email, 'password' => 'ancien-secret'];
+
+        $this->postJson('/api/login', [...$identifiants, 'appareil' => 'mobile'])->assertOk();
+        $this->postJson('/api/login', $identifiants)->assertOk();
+
+        $this->assertSame(['mobile', 'api'], $user->tokens()->orderBy('id')->pluck('name')->all());
+    }
 }
